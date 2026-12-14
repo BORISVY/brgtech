@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { statusLabel, linkWhatsApp } from "@/lib/brgtech";
+import { fmtDate } from "@/lib/format";
+import { statusLabel, linkWhatsApp, TIPOS_COMPONENTE, camposComponente,
+  tipoComponenteLabel, resumoComponente, condicaoComponente, labelCondicao } from "@/lib/brgtech";
 export const Route = createFileRoute("/app/clientes")({
   head: () => ({ meta: [
     { title: "Clientes — BRG Tech" },
@@ -21,20 +23,36 @@ export const Route = createFileRoute("/app/clientes")({
   component: Clientes,
 });
 const db = supabase as never as { from: (t: string) => any };
+const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
+const hojeISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const compVazio = () => ({ id: "", tipo: "processador", marca: "", modelo: "", specs: {} as Record<string, string>,
+  especificacoes: "", quantidade: 1, numero_serie: "", observacoes: "",
+  condicao: "usado", data_instalacao: hojeISO() });
+
 function Clientes() {
   const [clientes, setClientes] = useState<any[]>([]);
   const [equip, setEquip] = useState<any[]>([]);
+  const [componentes, setComponentes] = useState<any[]>([]);
+  const [compErro, setCompErro] = useState("");
   const [ordens, setOrdens] = useState<any[]>([]);
   const [busca, setBusca] = useState("");
   const [form, setForm] = useState({ nome: "", whatsapp: "", endereco: "", observacoes: "" });
   const [eqForm, setEqForm] = useState<Record<string, any>>({});
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
+  const [compForm, setCompForm] = useState<Record<string, any>>({});
   const carregar = async () => {
-    const [{ data: c }, { data: e }, { data: o }] = await Promise.all([
+    const [{ data: c }, { data: e }, { data: o }, comp] = await Promise.all([
       db.from("clientes").select("*").order("nome"),
-      db.from("equipamentos").select("*"),
+      db.from("equipamentos").select("*").order("created_at"),
       db.from("ordens").select("id,numero,status,cliente_id").order("created_at", { ascending: false }),
+      db.from("equipamento_componentes").select("*").order("created_at"),
     ]);
     setClientes(c ?? []); setEquip(e ?? []); setOrdens(o ?? []);
+    if (comp.error) { setComponentes([]); setCompErro(comp.error.message); }
+    else { setComponentes(comp.data ?? []); setCompErro(""); }
   };
   useEffect(() => { void carregar(); }, []);
   const salvar = async () => {
@@ -46,15 +64,60 @@ function Clientes() {
   const salvarEquip = async (clienteId: string) => {
     const f = eqForm[clienteId] ?? {};
     if (!f.marca_modelo?.trim()) return toast.error("Informe marca/modelo do equipamento.");
-    const { error } = await db.from("equipamentos").insert({ cliente_id: clienteId, tipo: f.tipo ?? "notebook",
-      marca_modelo: f.marca_modelo, numero_serie: f.numero_serie ?? "", observacoes: f.observacoes ?? "" });
+    const { data, error } = await db.from("equipamentos").insert({ cliente_id: clienteId, tipo: f.tipo ?? "notebook",
+      marca_modelo: f.marca_modelo, numero_serie: f.numero_serie ?? "", observacoes: f.observacoes ?? "" })
+      .select("id").single();
     if (error) return toast.error(error.message);
-    toast.success("Equipamento cadastrado."); void carregar();
+    setEqForm({ ...eqForm, [clienteId]: {} });
+    if (data?.id) setAbertos({ ...abertos, [data.id]: true });
+    toast.success("Equipamento cadastrado. Agora adicione os componentes dele abaixo."); void carregar();
+  };
+  const formComp = (equipId: string) => compForm[equipId] ?? compVazio();
+  const setFormComp = (equipId: string, patch: any) =>
+    setCompForm({ ...compForm, [equipId]: { ...formComp(equipId), ...patch } });
+  const salvarComp = async (equipId: string) => {
+    const f = formComp(equipId);
+    if (!f.marca.trim() && !f.modelo.trim())
+      return toast.error("Informe pelo menos a marca ou o modelo do componente.");
+    const specs = Object.fromEntries(Object.entries(f.specs ?? {})
+      .filter(([, v]) => String(v).trim()).map(([k, v]) => [k, String(v).trim()]));
+    const payload = { equipamento_id: equipId, tipo: f.tipo, marca: f.marca.trim(), modelo: f.modelo.trim(),
+      specs, especificacoes: f.especificacoes.trim(), quantidade: Math.max(1, Number(f.quantidade) || 1),
+      numero_serie: f.numero_serie.trim(), observacoes: f.observacoes.trim(),
+      condicao: f.condicao, data_instalacao: f.data_instalacao || hojeISO() };
+    const { error } = f.id
+      ? await db.from("equipamento_componentes").update(payload).eq("id", f.id)
+      : await db.from("equipamento_componentes").insert(payload);
+    if (error) return toast.error(error.message);
+    setCompForm({ ...compForm, [equipId]: compVazio() });
+    toast.success(f.id ? "Componente atualizado." : "Componente adicionado ao equipamento.");
+    void carregar();
+  };
+  const editarComp = (equipId: string, comp: any) => {
+    setAbertos({ ...abertos, [equipId]: true });
+    setCompForm({ ...compForm, [equipId]: { id: comp.id, tipo: comp.tipo, marca: comp.marca ?? "",
+      modelo: comp.modelo ?? "", specs: comp.specs ?? {}, especificacoes: comp.especificacoes ?? "",
+      quantidade: comp.quantidade ?? 1, numero_serie: comp.numero_serie ?? "",
+      observacoes: comp.observacoes ?? "", condicao: comp.condicao ?? "usado",
+      data_instalacao: (comp.data_instalacao ?? hojeISO()).slice(0, 10) } });
+  };
+  const excluirComp = async (comp: any) => {
+    if (!window.confirm(`Excluir ${tipoComponenteLabel(comp.tipo)} ${comp.marca} ${comp.modelo} deste equipamento?`)) return;
+    const { error } = await db.from("equipamento_componentes").delete().eq("id", comp.id);
+    if (error) return toast.error(error.message);
+    toast.success("Componente excluído."); void carregar();
   };
   const filtrados = clientes.filter(c => (c.nome + c.whatsapp).toLowerCase().includes(busca.toLowerCase()));
   return (
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-bold text-gold-gradient">Clientes</h1>
+      {compErro && (
+        <Card className="border-destructive/40"><CardContent className="pt-4 text-sm">
+          Os componentes ainda não estão ativos no banco. Rode o SQL novo
+          {" "}<code>supabase/migrations/20261214130000_brgtech_componentes.sql</code>{" "}
+          no SQL Editor do Supabase e recarregue esta página. ({compErro})
+        </CardContent></Card>
+      )}
       <Card className="border-primary/20"><CardHeader><CardTitle>Novo cliente</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div><Label>Nome</Label><Input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} /></div>
@@ -74,17 +137,130 @@ function Clientes() {
               {c.endereco && <span className="text-sm text-muted-foreground">{c.endereco}</span>}
             </div>
             {c.observacoes && <p className="text-sm text-muted-foreground">{c.observacoes}</p>}
-            <div className="flex flex-wrap gap-2">
-              {equip.filter(e => e.cliente_id === c.id).map(e => (
-                <Badge key={e.id} variant="outline">{e.tipo === "notebook" ? "Notebook" : "Computador"} · {e.marca_modelo}{e.numero_serie ? ` · SN ${e.numero_serie}` : ""}</Badge>
-              ))}
+
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Equipamentos e componentes
+                <span className="ml-2 font-normal text-muted-foreground">
+                  (o cliente pode ter vários computadores/notebooks, cada um com todas as peças)</span></p>
+              {equip.filter(e => e.cliente_id === c.id).map(e => {
+                const comps = componentes.filter(x => x.equipamento_id === e.id);
+                const totalPecas = comps.reduce((s, x) => s + (Number(x.quantidade) || 1), 0);
+                const aberto = !!abertos[e.id];
+                const f = formComp(e.id);
+                return (
+                  <div key={e.id} className="rounded-lg border border-border p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{e.tipo === "notebook" ? "Notebook" : "Computador"}</Badge>
+                      <span className="font-semibold">{e.marca_modelo}</span>
+                      {e.numero_serie && <span className="text-sm text-muted-foreground">SN {e.numero_serie}</span>}
+                      <span className="text-sm text-muted-foreground">
+                        {comps.length ? `${comps.length} componente(s) · ${totalPecas} peça(s)` : "nenhum componente cadastrado"}</span>
+                      <Button size="sm" className="ml-auto" variant={aberto ? "secondary" : "default"}
+                        onClick={() => setAbertos({ ...abertos, [e.id]: !aberto })}>
+                        {aberto ? "Fechar componentes" : "Ver / adicionar componentes"}</Button>
+                    </div>
+                    {e.observacoes && <p className="mt-1 text-sm text-muted-foreground">{e.observacoes}</p>}
+                    {aberto && (
+                      <div className="mt-3 space-y-3">
+                        <div className="space-y-2">
+                          {comps.map(comp => {
+                            const cond = condicaoComponente(comp);
+                            const resumo = resumoComponente(comp);
+                            return (
+                              <div key={comp.id} className="rounded-lg border border-border bg-background/40 p-2.5 text-sm">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Badge variant="secondary">{tipoComponenteLabel(comp.tipo)}</Badge>
+                                  <span className="font-semibold">{[comp.marca, comp.modelo].filter(Boolean).join(" ")}</span>
+                                  {Number(comp.quantidade) > 1 && <Badge variant="outline">×{comp.quantidade}</Badge>}
+                                  <Badge variant={cond.efetiva === "novo" ? "default" : "outline"}>
+                                    {labelCondicao(comp)}</Badge>
+                                  <span className="text-xs text-muted-foreground">
+                                    instalado/cadastrado em {fmtDate(comp.data_instalacao)}</span>
+                                  <span className="ml-auto flex gap-1">
+                                    <Button size="sm" variant="ghost" onClick={() => editarComp(e.id, comp)}>Editar</Button>
+                                    <Button size="sm" variant="ghost" onClick={() => excluirComp(comp)}>Excluir</Button>
+                                  </span>
+                                </div>
+                                {resumo && <p className="mt-1 text-muted-foreground">{resumo}</p>}
+                                {(comp.numero_serie || comp.observacoes) && (
+                                  <p className="mt-0.5 text-xs text-muted-foreground">
+                                    {comp.numero_serie ? `Nº de série: ${comp.numero_serie}` : ""}
+                                    {comp.numero_serie && comp.observacoes ? " · " : ""}{comp.observacoes}</p>)}
+                              </div>
+                            );
+                          })}
+                          {!comps.length && <p className="text-sm text-muted-foreground">
+                            Nenhuma peça cadastrada ainda. Adicione processador, placa-mãe, memórias,
+                            armazenamento, fonte, ventoinhas e o resto do equipamento abaixo.</p>}
+                        </div>
+
+                        <div className="rounded-lg border border-primary/30 p-3">
+                          <p className="mb-2 text-sm font-semibold">
+                            {f.id ? "Editar componente" : "Adicionar componente"}</p>
+                          <div className="grid gap-2 sm:grid-cols-3">
+                            <div><Label>Tipo de peça</Label>
+                              <select className={sel} value={f.tipo}
+                                onChange={ev => setFormComp(e.id, { tipo: ev.target.value, specs: {} })}>
+                                {TIPOS_COMPONENTE.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                              </select></div>
+                            <div><Label>Marca</Label>
+                              <Input placeholder="Ex.: Intel / AMD / Kingston" value={f.marca}
+                                onChange={ev => setFormComp(e.id, { marca: ev.target.value })} /></div>
+                            <div><Label>Modelo</Label>
+                              <Input placeholder="Ex.: Core i5-12400F" value={f.modelo}
+                                onChange={ev => setFormComp(e.id, { modelo: ev.target.value })} /></div>
+                            {camposComponente(f.tipo).map(campo => (
+                              <div key={campo.key}><Label>{campo.label}</Label>
+                                <Input placeholder={campo.placeholder} value={f.specs?.[campo.key] ?? ""}
+                                  onChange={ev => setFormComp(e.id,
+                                    { specs: { ...f.specs, [campo.key]: ev.target.value } })} /></div>
+                            ))}
+                            <div><Label>Quantidade</Label>
+                              <Input type="number" min="1" step="1" value={f.quantidade}
+                                onChange={ev => setFormComp(e.id, { quantidade: ev.target.value })} />
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Ex.: 2 pentes de RAM iguais, 3 ventoinhas, 2 SSDs.</p></div>
+                            <div><Label>Condição</Label>
+                              <select className={sel} value={f.condicao}
+                                onChange={ev => setFormComp(e.id, { condicao: ev.target.value })}>
+                                <option value="novo">Novo</option><option value="usado">Usado</option></select>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Peça nova vira “usado” automaticamente 30 dias após a data abaixo.</p></div>
+                            <div><Label>Data de instalação / cadastro</Label>
+                              <Input type="date" value={f.data_instalacao}
+                                onChange={ev => setFormComp(e.id, { data_instalacao: ev.target.value })} /></div>
+                            <div><Label>Nº de série (opcional)</Label>
+                              <Input value={f.numero_serie}
+                                onChange={ev => setFormComp(e.id, { numero_serie: ev.target.value })} /></div>
+                            <div className="sm:col-span-2"><Label>Especificações extras (opcional)</Label>
+                              <Input placeholder="Qualquer detalhe a mais da peça" value={f.especificacoes}
+                                onChange={ev => setFormComp(e.id, { especificacoes: ev.target.value })} /></div>
+                            <div><Label>Observações</Label>
+                              <Input value={f.observacoes}
+                                onChange={ev => setFormComp(e.id, { observacoes: ev.target.value })} /></div>
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <Button onClick={() => salvarComp(e.id)}>
+                              {f.id ? "Salvar componente" : "Adicionar componente"}</Button>
+                            {f.id && <Button variant="outline"
+                              onClick={() => setCompForm({ ...compForm, [e.id]: compVazio() })}>
+                              Cancelar edição</Button>}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {!equip.some(e => e.cliente_id === c.id) &&
+                <p className="text-sm text-muted-foreground">Nenhum equipamento cadastrado para este cliente.</p>}
             </div>
+
             <div className="grid gap-2 sm:grid-cols-4">
-              <select className="rounded-md border border-input bg-background px-2 py-2 text-sm"
-                value={eqForm[c.id]?.tipo ?? "notebook"}
+              <select className={sel} value={eqForm[c.id]?.tipo ?? "notebook"}
                 onChange={e => setEqForm({ ...eqForm, [c.id]: { ...eqForm[c.id], tipo: e.target.value } })}>
                 <option value="notebook">Notebook</option><option value="computador">Computador</option></select>
-              <Input placeholder="Marca/modelo" value={eqForm[c.id]?.marca_modelo ?? ""}
+              <Input placeholder="Marca/modelo do equipamento" value={eqForm[c.id]?.marca_modelo ?? ""}
                 onChange={e => setEqForm({ ...eqForm, [c.id]: { ...eqForm[c.id], marca_modelo: e.target.value } })} />
               <Input placeholder="Nº de série (opcional)" value={eqForm[c.id]?.numero_serie ?? ""}
                 onChange={e => setEqForm({ ...eqForm, [c.id]: { ...eqForm[c.id], numero_serie: e.target.value } })} />

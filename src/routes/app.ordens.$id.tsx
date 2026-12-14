@@ -12,8 +12,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
-import { STATUS_ORDEM, BACKUP_OPCOES, SERVICOS_PADRAO, statusLabel, totalOrdem,
-  progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp } from "@/lib/brgtech";
+import { STATUS_ORDEM, BACKUP_OPCOES, SERVICOS_PADRAO, CHECKLIST_PADRAO, statusLabel, totalOrdem,
+  progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp,
+  tipoComponenteLabel, resumoComponente, labelCondicao, condicaoComponente } from "@/lib/brgtech";
 export const Route = createFileRoute("/app/ordens/$id")({
   head: () => ({ meta: [
     { title: "Detalhe da ordem — BRG Tech" },
@@ -32,6 +33,7 @@ function Detalhe() {
   const [itens, setItens] = useState<any[]>([]);
   const [check, setCheck] = useState<any[]>([]);
   const [fotos, setFotos] = useState<any[]>([]);
+  const [componentes, setComponentes] = useState<any[]>([]);
   const [novoItem, setNovoItem] = useState<any>({ tipo: "servico", descricao: SERVICOS_PADRAO[0], quantidade: 1, custo: "", valor_venda: "" });
   const [novoCheck, setNovoCheck] = useState("");
   const carregar = async () => {
@@ -42,6 +44,11 @@ function Detalhe() {
       db.from("ordem_fotos").select("*").eq("ordem_id", id).order("created_at"),
     ]);
     setO(ordem); setItens(it ?? []); setCheck(ck ?? []);
+    if (ordem?.equipamento_id) {
+      const { data: comps } = await db.from("equipamento_componentes")
+        .select("*").eq("equipamento_id", ordem.equipamento_id).order("created_at");
+      setComponentes(comps ?? []);
+    } else setComponentes([]);
     const comUrl = await Promise.all((ft ?? []).map(async (f: any) => {
       const { data } = await db.storage.from("ordem-fotos").createSignedUrl(f.path, 3600);
       return { ...f, url: data?.signedUrl };
@@ -83,6 +90,16 @@ function Detalhe() {
     setNovoCheck(""); void carregar();
   };
   const delCheck = async (cid: string) => { await db.from("checklist_itens").delete().eq("id", cid); void carregar(); };
+  const faltamPadrao = CHECKLIST_PADRAO.filter(t => !check.some(c => c.titulo === t));
+  const gerarChecklist = async () => {
+    const base = check.length;
+    const { error } = await db.from("checklist_itens").insert(
+      faltamPadrao.map((titulo, i) => ({ ordem_id: id, titulo, posicao: base + i + 1 })));
+    if (error) return toast.error(error.message);
+    toast.success("Checklist gerado para este orçamento."); void carregar();
+  };
+  const irPara = (alvo: string) =>
+    document.getElementById(alvo)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const enviarFoto = async (tipo: string, file: File | undefined) => {
     if (!file) return;
     const path = `${id}/${tipo}-${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
@@ -132,11 +149,34 @@ function Detalhe() {
         <Badge variant="outline">{statusLabel(o.status)}</Badge>
         {o.urgente && <Badge variant="destructive">Urgente</Badge>}
         <span className="text-muted-foreground">{o.clientes?.nome}{o.equipamentos ? ` · ${o.equipamentos.marca_modelo}` : ""}</span>
+        <Button className="ml-auto" onClick={() => irPara("checklist")}>
+          ✓ Checklist · {check.filter(c => c.feito).length}/{check.length} ({progresso}%)</Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {[["checklist", "Checklist"], ["dados", "Dados da ordem"], ["servicos", "Serviços e peças"],
+          ["componentes", "Componentes do equipamento"], ["fotos", "Fotos"], ["acoes", "Ações"]]
+          .map(([alvo, label]) => (
+            <Button key={alvo} size="sm" variant="outline" onClick={() => irPara(alvo)}>{label}</Button>
+          ))}
       </div>
 
-      <Card className="border-primary/30"><CardHeader><CardTitle>Checklist da manutenção — {progresso}%</CardTitle></CardHeader>
+      <Card id="checklist" className="scroll-mt-24 border-2 border-primary/50">
+        <CardHeader><CardTitle>✓ Checklist deste orçamento / manutenção — {progresso}%</CardTitle></CardHeader>
         <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            O checklist é gerado automaticamente ao criar o orçamento e fica aqui, no topo da tela,
+            valendo para o orçamento e para a ordem aprovada. Marque cada item conforme for fazendo.</p>
           <Progress value={progresso} />
+          {!check.length && (
+            <div className="rounded-lg border border-primary/40 p-3 text-sm">
+              <p className="mb-2">Este orçamento ainda não tem checklist.</p>
+              <Button onClick={gerarChecklist}>Gerar checklist padrão (15 itens)</Button>
+            </div>
+          )}
+          {!!check.length && !!faltamPadrao.length && (
+            <Button size="sm" variant="outline" onClick={gerarChecklist}>
+              Adicionar itens padrão que faltam ({faltamPadrao.length})</Button>
+          )}
           <div className="grid gap-2 sm:grid-cols-3">
             <div><Label>Precisa de backup?</Label>
               <select className={sel} value={o.backup_status} onChange={e => setO({ ...o, backup_status: e.target.value })}>
@@ -162,7 +202,7 @@ function Detalhe() {
           </div>
         </CardContent></Card>
 
-      <Card className="border-primary/20"><CardHeader><CardTitle>Dados da ordem</CardTitle></CardHeader>
+      <Card id="dados" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Dados da ordem</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div><Label>Status</Label>
             <select className={sel} value={o.status} onChange={e => mudarStatus(e.target.value)}>
@@ -187,7 +227,7 @@ function Detalhe() {
             Salvar ordem · Total {fmtBRL(total)}</Button>
         </CardContent></Card>
 
-      <Card className="border-primary/20"><CardHeader><CardTitle>Serviços e peças</CardTitle></CardHeader>
+      <Card id="servicos" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Serviços e peças</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {itens.map(i => (
             <div key={i.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm">
@@ -211,7 +251,33 @@ function Detalhe() {
           <p className="text-right text-lg font-bold">Total: {fmtBRL(total)}</p>
         </CardContent></Card>
 
-      <Card className="border-primary/20"><CardHeader><CardTitle>Fotos de entrada e saída</CardTitle></CardHeader>
+      <Card id="componentes" className="scroll-mt-24 border-primary/20">
+        <CardHeader><CardTitle>Componentes do equipamento</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          {!o.equipamento_id && <p className="text-sm text-muted-foreground">
+            Nenhum equipamento ligado a esta ordem. Ligue um equipamento ao criar o orçamento
+            para ver as peças dele aqui.</p>}
+          {!!o.equipamento_id && !componentes.length && <p className="text-sm text-muted-foreground">
+            Nenhum componente cadastrado neste equipamento ainda. Cadastre em
+            {" "}<Link to="/app/clientes" className="text-primary underline">Clientes → Ver / adicionar componentes</Link>.</p>}
+          {componentes.map(comp => (
+            <div key={comp.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5 text-sm">
+              <Badge variant="secondary">{tipoComponenteLabel(comp.tipo)}</Badge>
+              <span className="font-semibold">{[comp.marca, comp.modelo].filter(Boolean).join(" ")}</span>
+              {Number(comp.quantidade) > 1 && <Badge variant="outline">×{comp.quantidade}</Badge>}
+              <Badge variant={condicaoComponente(comp).efetiva === "novo" ? "default" : "outline"}>
+                {labelCondicao(comp)}</Badge>
+              {resumoComponente(comp) &&
+                <span className="w-full text-muted-foreground">{resumoComponente(comp)}</span>}
+            </div>
+          ))}
+          {!!componentes.length && <p className="text-xs text-muted-foreground">
+            Para adicionar ou editar peças: <Link to="/app/clientes" className="text-primary underline">
+            Clientes → equipamento → Ver / adicionar componentes</Link>.
+            Peça nova vira “usado” sozinha 30 dias após a instalação/cadastro.</p>}
+        </CardContent></Card>
+
+      <Card id="fotos" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Fotos de entrada e saída</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-3">
             <label className="text-sm">Foto de entrada
@@ -229,7 +295,7 @@ function Detalhe() {
           </div>
         </CardContent></Card>
 
-      <Card className="border-primary/20"><CardHeader><CardTitle>Ações</CardTitle></CardHeader>
+      <Card id="acoes" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Ações</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           {o.clientes?.whatsapp ? botoesWhats.map(([label, texto]) => (
             <Button key={label} asChild variant="outline">

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
-import { statusLabel, STATUS_ORDEM } from "@/lib/brgtech";
+import { statusLabel, STATUS_ORDEM, progressoChecklist } from "@/lib/brgtech";
 export const Route = createFileRoute("/app/ordens")({
   head: () => ({ meta: [
     { title: "Ordens e orçamentos — BRG Tech" },
@@ -28,15 +28,17 @@ function Ordens() {
   const [ordens, setOrdens] = useState<any[]>([]);
   const [clientes, setClientes] = useState<any[]>([]);
   const [equip, setEquip] = useState<any[]>([]);
+  const [checks, setChecks] = useState<any[]>([]);
   const [filtro, setFiltro] = useState("todas");
   const [form, setForm] = useState<any>({ cliente_id: "", equipamento_id: "", problema: "", urgente: false, prazo_dias: "" });
   const carregar = async () => {
-    const [{ data: o }, { data: c }, { data: e }] = await Promise.all([
+    const [{ data: o }, { data: c }, { data: e }, { data: ck }] = await Promise.all([
       db.from("ordens").select("*, clientes(nome), equipamentos(marca_modelo,tipo)").order("created_at", { ascending: false }),
       db.from("clientes").select("*").order("nome"),
       db.from("equipamentos").select("*"),
+      db.from("checklist_itens").select("ordem_id,feito"),
     ]);
-    setOrdens(o ?? []); setClientes(c ?? []); setEquip(e ?? []);
+    setOrdens(o ?? []); setClientes(c ?? []); setEquip(e ?? []); setChecks(ck ?? []);
   };
   useEffect(() => { void carregar(); }, [location.pathname]);
   if (location.pathname !== "/app/ordens") return <Outlet />;
@@ -75,7 +77,10 @@ function Ordens() {
             <Input type="number" min="0" value={form.prazo_dias} onChange={e => setForm({ ...form, prazo_dias: e.target.value })} /></div>
           <label className="flex items-center gap-3 pt-6 text-sm">
             <Switch checked={form.urgente} onCheckedChange={v => setForm({ ...form, urgente: v })} /> É urgente</label>
-          <Button className="sm:col-span-2" onClick={criar}>Criar orçamento</Button>
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            Ao criar, o <strong>checklist da manutenção</strong> (backup, prazo, urgência e mais 12 itens)
+            é gerado automaticamente e a tela do orçamento já abre nele, no topo.</p>
+          <Button className="sm:col-span-2" onClick={criar}>Criar orçamento e abrir o checklist</Button>
         </CardContent></Card>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={filtro === "todas" ? "default" : "outline"} onClick={() => setFiltro("todas")}>Todas</Button>
@@ -91,6 +96,9 @@ function Ordens() {
             {o.equipamentos && <span className="text-sm text-muted-foreground">{o.equipamentos.marca_modelo}</span>}
             {o.urgente && <Badge variant="destructive">Urgente</Badge>}
             <Badge variant="outline">{statusLabel(o.status)}</Badge>
+            {(() => { const itens = checks.filter(x => x.ordem_id === o.id); return (
+              <Badge variant="secondary">✓ Checklist {itens.filter(x => x.feito).length}/{itens.length}
+                {" "}· {progressoChecklist(itens)}%</Badge> ); })()}
             <span className="ml-auto text-sm text-muted-foreground">{fmtDate(o.created_at)} · {fmtBRL(Number(o.total))}</span>
           </Link>
         ))}

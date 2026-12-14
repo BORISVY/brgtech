@@ -54,3 +54,109 @@ export function mensagensWhatsApp(o: {
     pagamento: `Olá, ${o.cliente}! Passando para lembrar do pagamento da ordem nº ${o.numero}, no valor de ${brl(o.total)}. Qualquer dúvida, me chama por aqui.`,
   };
 }
+
+// ---- Componentes do equipamento ----
+export interface CampoComponente { key: string; label: string; placeholder?: string }
+export interface TipoComponente { value: string; label: string; campos: CampoComponente[] }
+export const TIPOS_COMPONENTE: TipoComponente[] = [
+  { value: "processador", label: "Processador", campos: [
+    { key: "geracao", label: "Geração", placeholder: "Ex.: 12ª geração / Ryzen 5000" },
+    { key: "frequencia", label: "Frequência", placeholder: "Ex.: 3,6 GHz (turbo 4,9 GHz)" },
+    { key: "nucleos_threads", label: "Núcleos / threads", placeholder: "Ex.: 6 núcleos / 12 threads" },
+  ]},
+  { value: "placa_mae", label: "Placa-mãe", campos: [
+    { key: "socket", label: "Socket", placeholder: "Ex.: LGA1700 / AM4 / AM5" },
+    { key: "chipset", label: "Chipset", placeholder: "Ex.: B660 / B550" },
+    { key: "slots_ram", label: "Slots de memória RAM", placeholder: "Ex.: 4 slots DDR4" },
+    { key: "formato", label: "Formato", placeholder: "Ex.: ATX / Micro-ATX / Mini-ITX" },
+  ]},
+  { value: "memoria_ram", label: "Memória RAM", campos: [
+    { key: "capacidade", label: "Capacidade por pente", placeholder: "Ex.: 8 GB / 16 GB" },
+    { key: "tipo_ddr", label: "Tipo", placeholder: "Ex.: DDR4 / DDR5 / DDR3" },
+    { key: "frequencia", label: "Frequência", placeholder: "Ex.: 3200 MHz" },
+  ]},
+  { value: "armazenamento", label: "Armazenamento (SSD/HD)", campos: [
+    { key: "capacidade", label: "Capacidade", placeholder: "Ex.: 512 GB / 1 TB" },
+    { key: "tipo_interface", label: "Tipo / interface", placeholder: "Ex.: SSD NVMe PCIe 4.0 / SSD SATA / HD" },
+  ]},
+  { value: "placa_video", label: "Placa de vídeo", campos: [
+    { key: "memoria_vram", label: "Memória (VRAM)", placeholder: "Ex.: 8 GB GDDR6" },
+    { key: "interface", label: "Interface", placeholder: "Ex.: PCIe x16" },
+  ]},
+  { value: "fonte", label: "Fonte", campos: [
+    { key: "potencia", label: "Potência", placeholder: "Ex.: 650 W" },
+    { key: "selo", label: "Selo / certificação", placeholder: "Ex.: 80 Plus Bronze" },
+    { key: "modular", label: "Modular?", placeholder: "Ex.: modular / semi-modular / fixa" },
+  ]},
+  { value: "gabinete", label: "Gabinete", campos: [
+    { key: "formato", label: "Formato", placeholder: "Ex.: Mid Tower ATX" },
+    { key: "cor", label: "Cor", placeholder: "Ex.: preto" },
+  ]},
+  { value: "ventoinhas", label: "Ventoinhas / fans", campos: [
+    { key: "tamanho", label: "Tamanho", placeholder: "Ex.: 120 mm / 140 mm" },
+    { key: "iluminacao", label: "Iluminação", placeholder: "Ex.: RGB / sem LED" },
+  ]},
+  { value: "cooler", label: "Cooler / water cooler", campos: [
+    { key: "tipo_cooler", label: "Tipo", placeholder: "Ex.: air cooler / water cooler" },
+    { key: "tamanho", label: "Tamanho / radiador", placeholder: "Ex.: torre 120 mm / radiador 240 mm" },
+  ]},
+  { value: "bateria", label: "Bateria (notebook)", campos: [
+    { key: "capacidade", label: "Capacidade", placeholder: "Ex.: 45 Wh / 3 células" },
+    { key: "saude", label: "Saúde da bateria", placeholder: "Ex.: 85%" },
+  ]},
+  { value: "tela", label: "Tela (notebook)", campos: [
+    { key: "tamanho", label: "Tamanho", placeholder: "Ex.: 15,6 polegadas" },
+    { key: "resolucao", label: "Resolução / painel", placeholder: "Ex.: Full HD IPS 60 Hz" },
+  ]},
+  { value: "outro", label: "Outro componente", campos: [
+    { key: "detalhe", label: "Detalhe", placeholder: "Ex.: placa de rede, leitor de cartão…" },
+  ]},
+];
+export const tipoComponente = (v: string) =>
+  TIPOS_COMPONENTE.find(t => t.value === v) ?? TIPOS_COMPONENTE[TIPOS_COMPONENTE.length - 1];
+export const tipoComponenteLabel = (v: string) => tipoComponente(v).label;
+export const camposComponente = (v: string) => tipoComponente(v).campos;
+
+export interface Componente {
+  tipo: string; marca?: string; modelo?: string;
+  specs?: Record<string, string> | null; especificacoes?: string;
+  quantidade?: number; numero_serie?: string; observacoes?: string;
+  condicao: string; data_instalacao?: string | null;
+}
+export function resumoComponente(c: Componente): string {
+  const specs = c.specs ?? {};
+  const partes = camposComponente(c.tipo)
+    .map(campo => specs[campo.key]?.trim() ? `${campo.label}: ${specs[campo.key].trim()}` : "")
+    .filter(Boolean);
+  // Specs de outro tipo (troca de tipo antiga) também aparecem, sem sumir.
+  for (const [k, v] of Object.entries(specs))
+    if (v?.trim() && !camposComponente(c.tipo).some(campo => campo.key === k))
+      partes.push(`${k}: ${v.trim()}`);
+  if (c.especificacoes?.trim()) partes.push(c.especificacoes.trim());
+  return partes.join(" · ");
+}
+
+// Peça nova vira usada automaticamente a partir de 30 dias da instalação/cadastro.
+export const DIAS_NOVO_PARA_USADO = 30;
+const diaUTC = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+export function condicaoComponente(
+  c: { condicao: string; data_instalacao?: string | null },
+  hoje: Date = new Date(),
+): { efetiva: "novo" | "usado"; diasRestantes: number; viraUsadoEm: string | null } {
+  if (c.condicao !== "novo" || !c.data_instalacao)
+    return { efetiva: "usado", diasRestantes: 0, viraUsadoEm: null };
+  const [a, m, d] = c.data_instalacao.slice(0, 10).split("-").map(Number);
+  if (!a || !m || !d) return { efetiva: "usado", diasRestantes: 0, viraUsadoEm: null };
+  const instalacao = Date.UTC(a, m - 1, d);
+  const dias = Math.floor((diaUTC(hoje) - instalacao) / 86_400_000);
+  const vira = new Date(instalacao + DIAS_NOVO_PARA_USADO * 86_400_000);
+  const viraUsadoEm = vira.toISOString().slice(0, 10);
+  if (dias >= DIAS_NOVO_PARA_USADO)
+    return { efetiva: "usado", diasRestantes: 0, viraUsadoEm };
+  return { efetiva: "novo", diasRestantes: DIAS_NOVO_PARA_USADO - Math.max(0, dias), viraUsadoEm };
+}
+export function labelCondicao(c: { condicao: string; data_instalacao?: string | null }, hoje?: Date): string {
+  const { efetiva, diasRestantes } = condicaoComponente(c, hoje);
+  if (efetiva === "usado") return "Usado";
+  return diasRestantes === 1 ? "Novo · vira usado amanhã" : `Novo · vira usado em ${diasRestantes} dias`;
+}
