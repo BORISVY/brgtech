@@ -1,4 +1,4 @@
-// Orçamento em PDF da BRG Tech: layout profissional azul/preto/dourado,
+// Orçamento em PDF da BRG Tech: layout profissional azul, branco e preto,
 // gerado 100% no navegador (jsPDF + autotable), sem depender de internet.
 // A ilustração do computador/notebook é desenhada vetorialmente no próprio PDF.
 import { WHATSAPP_JOAO, tipoComponenteLabel, resumoComponente, condicaoComponente,
@@ -39,12 +39,12 @@ export const linhasItensPdf = (itens: ItemPdf[]) =>
     fmtBRL(Number(i.quantidade) * Number(i.valor_venda)),
   ]);
 
-// Paleta da identidade (banners): azul profundo, preto e dourado.
-const NAVY: [number, number, number] = [8, 20, 40];
-const AZUL: [number, number, number] = [23, 58, 110];
-const AZUL_CLARO: [number, number, number] = [96, 165, 250];
-const DOURADO: [number, number, number] = [201, 162, 39];
-const DOURADO_CLARO: [number, number, number] = [232, 197, 106];
+// Paleta da identidade BRG Tech: azul elétrico, branco e preto.
+const NAVY: [number, number, number] = [2, 6, 23];
+const AZUL: [number, number, number] = [29, 78, 216];
+const AZUL_CLARO: [number, number, number] = [56, 189, 248];
+const DESTAQUE: [number, number, number] = [37, 99, 235];
+const DESTAQUE_CLARO: [number, number, number] = [186, 230, 253];
 const CINZA: [number, number, number] = [71, 85, 105];
 const FUNDO: [number, number, number] = [241, 245, 249];
 const BRANCO: [number, number, number] = [255, 255, 255];
@@ -54,13 +54,13 @@ type Doc = any;
 function ilustracaoComputador(doc: Doc, x: number, y: number, w: number) {
   const h = w * 0.72;
   // Monitor
-  doc.setFillColor(...NAVY); doc.setDrawColor(...DOURADO); doc.setLineWidth(0.5);
+  doc.setFillColor(...NAVY); doc.setDrawColor(...DESTAQUE); doc.setLineWidth(0.5);
   doc.roundedRect(x, y, w * 0.62, h * 0.72, 1.6, 1.6, "FD");
   doc.setFillColor(...AZUL);
   doc.roundedRect(x + 1.6, y + 1.6, w * 0.62 - 3.2, h * 0.72 - 3.2, 1.2, 1.2, "F");
   doc.setFillColor(...AZUL_CLARO);
   doc.triangle(x + 3, y + h * 0.68, x + w * 0.34, y + 3, x + w * 0.58, y + h * 0.68, "F");
-  doc.setFillColor(...DOURADO_CLARO);
+  doc.setFillColor(...DESTAQUE_CLARO);
   doc.circle(x + w * 0.31, y + h * 0.36, w * 0.055, "F");
   // Suporte e base do monitor
   doc.setFillColor(...NAVY);
@@ -68,7 +68,7 @@ function ilustracaoComputador(doc: Doc, x: number, y: number, w: number) {
   doc.roundedRect(x + w * 0.16, y + h * 0.88, w * 0.3, h * 0.06, 1, 1, "F");
   // Gabinete com fans
   const gx = x + w * 0.68, gw = w * 0.32;
-  doc.setFillColor(10, 12, 18); doc.setDrawColor(...DOURADO);
+  doc.setFillColor(10, 12, 18); doc.setDrawColor(...DESTAQUE);
   doc.roundedRect(gx, y - h * 0.04, gw, h * 0.98, 1.8, 1.8, "FD");
   doc.setFillColor(...AZUL);
   doc.roundedRect(gx + 1.4, y + 1.4 - h * 0.04, gw - 2.8, h * 0.9, 1.4, 1.4, "F");
@@ -76,7 +76,7 @@ function ilustracaoComputador(doc: Doc, x: number, y: number, w: number) {
     const cy = y + h * (0.14 + i * 0.3);
     doc.setDrawColor(...AZUL_CLARO); doc.setLineWidth(0.9);
     doc.circle(gx + gw / 2, cy, gw * 0.3, "S");
-    doc.setFillColor(...DOURADO);
+    doc.setFillColor(...DESTAQUE);
     doc.circle(gx + gw / 2, cy, gw * 0.09, "F");
   }
 }
@@ -84,18 +84,18 @@ function ilustracaoComputador(doc: Doc, x: number, y: number, w: number) {
 function ilustracaoNotebook(doc: Doc, x: number, y: number, w: number) {
   const h = w * 0.72, sw = w * 0.9, sx = x + w * 0.05;
   // Tela
-  doc.setFillColor(...NAVY); doc.setDrawColor(...DOURADO); doc.setLineWidth(0.5);
+  doc.setFillColor(...NAVY); doc.setDrawColor(...DESTAQUE); doc.setLineWidth(0.5);
   doc.roundedRect(sx, y, sw, h * 0.78, 1.8, 1.8, "FD");
   doc.setFillColor(...AZUL);
   doc.roundedRect(sx + 1.8, y + 1.8, sw - 3.6, h * 0.78 - 3.6, 1.2, 1.2, "F");
   doc.setFillColor(...AZUL_CLARO);
   doc.triangle(sx + 4, y + h * 0.72, sx + sw * 0.48, y + 4, sx + sw - 4, y + h * 0.72, "F");
-  doc.setFillColor(...DOURADO_CLARO);
+  doc.setFillColor(...DESTAQUE_CLARO);
   doc.circle(sx + sw * 0.5, y + h * 0.38, w * 0.06, "F");
   doc.setFillColor(...BRANCO);
   doc.circle(sx + sw * 0.5, y + 3.4, 0.7, "F"); // webcam
   // Base / teclado em perspectiva
-  doc.setFillColor(15, 23, 42); doc.setDrawColor(...DOURADO);
+  doc.setFillColor(15, 23, 42); doc.setDrawColor(...DESTAQUE);
   doc.lines([[w * 0.1, h * 0.16], [-w, 0], [w * 0.1, -h * 0.16]], x + w * 0.95, y + h * 0.78, [1, 1], "FD", true);
   doc.setDrawColor(...AZUL_CLARO); doc.setLineWidth(0.35);
   for (let i = 0; i < 4; i++)
@@ -112,13 +112,13 @@ export async function criarPdfOrcamento(d: DadosOrcamentoPdf) {
   const garantir = (altura: number) => { if (y + altura > 282) { doc.addPage(); y = 16; } };
   const tituloSecao = (texto: string) => {
     garantir(8);
-    doc.setFillColor(...DOURADO); doc.rect(M, y, 1.6, 5.4, "F");
+    doc.setFillColor(...DESTAQUE); doc.rect(M, y, 1.6, 5.4, "F");
     doc.setTextColor(...NAVY); doc.setFont("helvetica", "bold"); doc.setFontSize(11.5);
     doc.text(texto.toUpperCase(), M + 4, y + 4.4);
     y += 10;
   };
   const caixaTexto = (x: number, largura: number, rotulo: string, valor: string) => {
-    doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...DOURADO);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...DESTAQUE);
     doc.text(rotulo.toUpperCase(), x, y);
     doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(30, 41, 59);
     const linhas = doc.splitTextToSize(valor || "—", largura);
@@ -128,14 +128,19 @@ export async function criarPdfOrcamento(d: DadosOrcamentoPdf) {
 
   // ---- Cabeçalho ----
   doc.setFillColor(...NAVY); doc.rect(0, 0, W, 34, "F");
-  doc.setFillColor(...DOURADO); doc.rect(0, 34, W, 1.4, "F");
+  doc.setFillColor(...DESTAQUE); doc.rect(0, 34, W, 1.4, "F");
   doc.setFillColor(...AZUL); doc.triangle(W * 0.58, 0, W, 0, W, 34, "F");
-  doc.setTextColor(...DOURADO_CLARO); doc.setFont("helvetica", "bold"); doc.setFontSize(23);
-  doc.text("BRG TECH", M, 15);
+  doc.setFillColor(...DESTAQUE); doc.roundedRect(M, 6, 11, 11, 2.4, 2.4, "F");
+  doc.setTextColor(...BRANCO); doc.setFont("helvetica", "bold"); doc.setFontSize(15);
+  doc.text("B", M + 5.5, 13.8, { align: "center" });
+  doc.setFontSize(23);
+  doc.text("BRG", M + 14, 15);
+  doc.setTextColor(...DESTAQUE_CLARO);
+  doc.text("TECH", M + 34, 15);
   doc.setTextColor(...BRANCO); doc.setFont("helvetica", "normal"); doc.setFontSize(10.5);
-  doc.text("Manutenção de computadores e notebooks", M, 22);
-  doc.setFontSize(10); doc.setTextColor(...DOURADO_CLARO);
-  doc.text(`João  ·  WhatsApp ${WHATSAPP_JOAO}`, M, 28.5);
+  doc.text("Manutenção de computadores e notebooks", M + 14, 22);
+  doc.setFontSize(10); doc.setTextColor(...DESTAQUE_CLARO);
+  doc.text(`João  ·  WhatsApp ${WHATSAPP_JOAO}`, M + 14, 28.5);
   doc.setTextColor(...BRANCO); doc.setFont("helvetica", "bold"); doc.setFontSize(15);
   doc.text(`ORÇAMENTO Nº ${d.numero}`, W - M, 14, { align: "right" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
@@ -188,7 +193,7 @@ export async function criarPdfOrcamento(d: DadosOrcamentoPdf) {
       head: [cabecalho], body: linhas,
       styles: { font: "helvetica", fontSize: 9, cellPadding: 1.8, textColor: [30, 41, 59],
         lineColor: [203, 213, 225], lineWidth: 0.25, valign: "middle" },
-      headStyles: { fillColor: NAVY, textColor: DOURADO_CLARO, fontStyle: "bold", fontSize: 8.5 },
+      headStyles: { fillColor: NAVY, textColor: DESTAQUE_CLARO, fontStyle: "bold", fontSize: 8.5 },
       alternateRowStyles: { fillColor: FUNDO },
       columnStyles: Object.fromEntries(larguras.map((w, i) =>
         [i, { cellWidth: w, ...(alinhamentos[i] ? { halign: alinhamentos[i] } : {}) }])),
@@ -228,10 +233,10 @@ export async function criarPdfOrcamento(d: DadosOrcamentoPdf) {
   linhaTotal("Mão de obra", fmtBRL(Number(d.maoObra) || 0));
   if (Number(d.desconto)) linhaTotal("Desconto", `- ${fmtBRL(Number(d.desconto))}`);
   doc.setFillColor(...NAVY); doc.roundedRect(tx - 4, y - 4.6, 82, 11, 2, 2, "F");
-  doc.setFillColor(...DOURADO); doc.rect(tx - 4, y - 4.6, 82, 1.1, "F");
+  doc.setFillColor(...DESTAQUE); doc.rect(tx - 4, y - 4.6, 82, 1.1, "F");
   doc.setTextColor(...BRANCO); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
   doc.text("TOTAL", tx, y + 2.6);
-  doc.setTextColor(...DOURADO_CLARO); doc.setFontSize(14);
+  doc.setTextColor(...DESTAQUE_CLARO); doc.setFontSize(14);
   doc.text(fmtBRL(d.total), M + L, y + 2.8, { align: "right" });
   y += 12;
 
@@ -255,7 +260,7 @@ export async function criarPdfOrcamento(d: DadosOrcamentoPdf) {
   const paginas = doc.getNumberOfPages();
   for (let p = 1; p <= paginas; p++) {
     doc.setPage(p);
-    doc.setDrawColor(...DOURADO); doc.setLineWidth(0.5);
+    doc.setDrawColor(...DESTAQUE); doc.setLineWidth(0.5);
     doc.line(M, 285, W - M, 285);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...CINZA);
     doc.text(`BRG Tech · João · WhatsApp ${WHATSAPP_JOAO}`, M, 290);

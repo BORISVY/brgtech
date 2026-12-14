@@ -49,14 +49,18 @@ function Pedidos() {
   };
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold text-gold-gradient">Pedidos de peças</h1>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600">BRG Tech</p>
+        <h1 className="mt-1 font-display text-4xl font-bold tracking-[-0.05em] text-slate-950">Pedidos de peças</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 sm:text-base">Controle o que foi pedido, para qual ordem e quanto custou.</p>
+      </div>
       <Card className="border-primary/20"><CardHeader><CardTitle>Novo pedido</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
           <div><Label>Peça</Label><Input value={form.peca} onChange={e => setForm({ ...form, peca: e.target.value })} placeholder="SSD 480GB" /></div>
           <div><Label>Fornecedor</Label><Input value={form.fornecedor} onChange={e => setForm({ ...form, fornecedor: e.target.value })} /></div>
           <div><Label>Custo (R$)</Label><Input type="number" step="0.01" value={form.custo} onChange={e => setForm({ ...form, custo: e.target.value })} /></div>
           <div><Label>Ordem ligada</Label>
-            <select className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={form.ordem_id}
+            <select className="min-h-11 w-full rounded-2xl border border-input bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" value={form.ordem_id}
               onChange={e => setForm({ ...form, ordem_id: e.target.value })}>
               <option value="">Sem ordem</option>
               {ordens.map(o => <option key={o.id} value={o.id}>Ordem nº {o.numero}</option>)}</select></div>

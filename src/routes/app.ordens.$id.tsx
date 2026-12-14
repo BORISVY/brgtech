@@ -268,7 +268,7 @@ function Detalhe() {
   };
   const botoesWhats: [string, string][] = [["Enviar orçamento", msgs.orcamento], ["Equipamento recebido", msgs.recebido],
     ["Aguardando peça", msgs.aguardandoPeca], ["Pronto para retirada", msgs.pronto], ["Lembrete de pagamento", msgs.pagamento]];
-  const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
+  const sel = "min-h-11 w-full rounded-2xl border border-input bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15";
   const progresso = progressoChecklist(check);
   const secoes: [SecaoOrdem, string][] = [
     ["resumo", "Resumo"],
@@ -283,7 +283,7 @@ function Detalhe() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/app/ordens" className="text-sm text-muted-foreground hover:text-primary">← Ordens</Link>
-        <h1 className="font-display text-3xl font-bold text-gold-gradient">Ordem nº {o.numero}</h1>
+        <h1 className="font-display text-4xl font-bold tracking-[-0.05em] text-slate-950">Ordem nº {o.numero}</h1>
         <Badge variant="outline">{statusLabel(o.status)}</Badge>
         {o.urgente && <Badge variant="destructive">Urgente</Badge>}
         <span className="text-muted-foreground">{o.clientes?.nome}{o.equipamentos ? ` · ${o.equipamentos.marca_modelo}` : ""}</span>

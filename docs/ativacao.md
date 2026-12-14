@@ -31,7 +31,7 @@ As mensagens de WhatsApp apenas abrem a conversa com texto pronto — nada é en
     **8 itens** (backup, prazo/urgência, senha/acessórios, fotos de entrada,
     diagnóstico/aprovação, serviço/testes, fotos de saída, cliente avisado/pagamento).
     Ordens antigas mantêm o checklist que já têm, inclusive as de 15 itens.
-11. O **PDF do orçamento** agora é um documento profissional azul/preto/dourado:
+11. O **PDF do orçamento** agora é um documento profissional azul/branco/preto:
     cabeçalho BRG Tech com WhatsApp, cliente, equipamento com ilustração de
     computador ou notebook (conforme o tipo), problema/diagnóstico, listagem das
     peças cadastradas do equipamento, tabela de serviços/peças, mão de obra,

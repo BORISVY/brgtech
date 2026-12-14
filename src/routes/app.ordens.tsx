@@ -57,16 +57,20 @@ function Ordens() {
   const lista = ordens.filter(o => filtro === "todas" || o.status === filtro);
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold text-gold-gradient">Ordens e orçamentos</h1>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600">BRG Tech</p>
+        <h1 className="mt-1 font-display text-4xl font-bold tracking-[-0.05em] text-slate-950">Ordens e orçamentos</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 sm:text-base">Crie orçamentos, acompanhe aprovações e avance cada serviço com clareza.</p>
+      </div>
       <Card className="border-primary/20"><CardHeader><CardTitle>Novo orçamento / ordem</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div><Label>Cliente</Label>
-            <select className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={form.cliente_id}
+            <select className="min-h-11 w-full rounded-2xl border border-input bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" value={form.cliente_id}
               onChange={e => setForm({ ...form, cliente_id: e.target.value, equipamento_id: "" })}>
               <option value="">Escolher cliente…</option>
               {clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
           <div><Label>Equipamento</Label>
-            <select className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={form.equipamento_id}
+            <select className="min-h-11 w-full rounded-2xl border border-input bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" value={form.equipamento_id}
               onChange={e => setForm({ ...form, equipamento_id: e.target.value })}>
               <option value="">Sem equipamento / cadastrar depois</option>
               {equip.filter(e => e.cliente_id === form.cliente_id).map(e =>
@@ -92,7 +96,7 @@ function Ordens() {
       <div className="space-y-2">
         {lista.map(o => (
           <Link key={o.id} to="/app/ordens/$id" params={{ id: o.id }}
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-3 transition hover:border-primary/50">
+            className="flex flex-wrap items-center gap-2 rounded-3xl border border-slate-200 bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-[0_16px_38px_rgba(37,99,235,0.12)]">
             <span className="font-semibold">Nº {o.numero}</span><span>{o.clientes?.nome}</span>
             {o.equipamentos && <span className="text-sm text-muted-foreground">{o.equipamentos.marca_modelo}</span>}
             {o.urgente && <Badge variant="destructive">Urgente</Badge>}

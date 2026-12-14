@@ -24,7 +24,7 @@ export const Route = createFileRoute("/app/clientes")({
   component: Clientes,
 });
 const db = supabase as never as { from: (t: string) => any };
-const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
+const sel = "min-h-11 w-full rounded-2xl border border-input bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15";
 const hojeISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -158,7 +158,11 @@ function Clientes() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-3xl font-bold text-gold-gradient">Clientes</h1>
+        <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600">BRG Tech</p>
+        <h1 className="mt-1 font-display text-4xl font-bold tracking-[-0.05em] text-slate-950">Clientes</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 sm:text-base">Cadastre clientes, equipamentos e cada componente com histórico organizado.</p>
+      </div>
         <Button className="ml-auto" variant={mostrarNovoCliente ? "secondary" : "default"}
           onClick={() => setMostrarNovoCliente(!mostrarNovoCliente)}>
           {mostrarNovoCliente ? "Fechar cadastro" : "Novo cliente"}</Button>

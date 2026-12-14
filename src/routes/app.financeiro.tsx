@@ -56,10 +56,14 @@ function Financeiro() {
     ["Saídas pagas no mês", soma(l => l.tipo === "saida" && l.status === "pago" && (l.pago_em ?? l.created_at).slice(0,7) === mes)],
     ["A pagar", soma(l => l.tipo === "saida" && l.status === "pendente")],
   ];
-  const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
+  const sel = "min-h-11 w-full rounded-2xl border border-input bg-white px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15";
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold text-gold-gradient">Financeiro</h1>
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-600">BRG Tech</p>
+        <h1 className="mt-1 font-display text-4xl font-bold tracking-[-0.05em] text-slate-950">Financeiro</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 sm:text-base">Entradas, saídas, pendências e o resultado do mês em uma visão simples.</p>
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {resumo.map(([t,v]) => (
           <Card key={t as string} className="border-primary/20"><CardHeader className="pb-1">
