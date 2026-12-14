@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useDraftState } from "@/lib/draft";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,10 +40,10 @@ function Clientes() {
   const [compErro, setCompErro] = useState("");
   const [ordens, setOrdens] = useState<any[]>([]);
   const [busca, setBusca] = useState("");
-  const [form, setForm] = useState({ nome: "", whatsapp: "", endereco: "", observacoes: "" });
-  const [eqForm, setEqForm] = useState<Record<string, any>>({});
-  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
-  const [compForm, setCompForm] = useState<Record<string, any>>({});
+  const [form, setForm] = useDraftState("clientes:novo", { nome: "", whatsapp: "", endereco: "", observacoes: "" });
+  const [eqForm, setEqForm] = useDraftState<Record<string, any>>("clientes:equipamentos", {});
+  const [abertos, setAbertos] = useDraftState<Record<string, boolean>>("clientes:abertos", {});
+  const [compForm, setCompForm] = useDraftState<Record<string, any>>("clientes:componentes", {});
   const carregar = async () => {
     const [{ data: c }, { data: e }, { data: o }, comp] = await Promise.all([
       db.from("clientes").select("*").order("nome"),

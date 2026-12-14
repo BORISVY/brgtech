@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useDraftState } from "@/lib/draft";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +31,7 @@ function Ordens() {
   const [equip, setEquip] = useState<any[]>([]);
   const [checks, setChecks] = useState<any[]>([]);
   const [filtro, setFiltro] = useState("todas");
-  const [form, setForm] = useState<any>({ cliente_id: "", equipamento_id: "", problema: "", urgente: false, prazo_dias: "" });
+  const [form, setForm] = useDraftState<any>("ordens:nova", { cliente_id: "", equipamento_id: "", problema: "", urgente: false, prazo_dias: "" });
   const carregar = async () => {
     const [{ data: o }, { data: c }, { data: e }, { data: ck }] = await Promise.all([
       db.from("ordens").select("*, clientes(nome), equipamentos(marca_modelo,tipo)").order("created_at", { ascending: false }),

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useDraftState } from "@/lib/draft";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,7 @@ const db = supabase as never as { from: (t: string) => any };
 function Financeiro() {
   const [lanc, setLanc] = useState<any[]>([]);
   const [ordens, setOrdens] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({ tipo: "entrada", descricao: "", valor: "", forma_pagamento: "pix", status: "pendente", vencimento: "", ordem_id: "" });
+  const [form, setForm] = useDraftState<any>("financeiro:novo", { tipo: "entrada", descricao: "", valor: "", forma_pagamento: "pix", status: "pendente", vencimento: "", ordem_id: "" });
   const carregar = async () => {
     const [{ data: f }, { data: o }] = await Promise.all([
       db.from("financeiro").select("*, ordens(numero)").order("created_at", { ascending: false }),

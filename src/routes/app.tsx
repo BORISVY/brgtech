@@ -20,7 +20,7 @@ function AppLayout() {
     if (!loading && !user) navigate({ to: "/auth", replace: true });
   }, [loading, user, navigate]);
 
-  if (loading || (user && !profile)) {
+  if ((loading && !profile) || (user && !profile && loading)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

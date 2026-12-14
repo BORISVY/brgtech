@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useDraftState } from "@/lib/draft";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ const ROTULO: Record<string,string> = { a_pedir: "A pedir", pedido: "Pedido", ch
 function Pedidos() {
   const [pedidos, setPedidos] = useState<any[]>([]);
   const [ordens, setOrdens] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({ peca: "", fornecedor: "", custo: "", link_observacao: "", ordem_id: "", data_prevista: "" });
+  const [form, setForm] = useDraftState<any>("pedidos:novo", { peca: "", fornecedor: "", custo: "", link_observacao: "", ordem_id: "", data_prevista: "" });
   const carregar = async () => {
     const [{ data: p }, { data: o }] = await Promise.all([
       db.from("pedidos_pecas").select("*, ordens(numero)").order("created_at", { ascending: false }),

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useDraftState, lerRascunho, gravarRascunho, limparRascunho } from "@/lib/draft";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,8 +35,8 @@ function Detalhe() {
   const [check, setCheck] = useState<any[]>([]);
   const [fotos, setFotos] = useState<any[]>([]);
   const [componentes, setComponentes] = useState<any[]>([]);
-  const [novoItem, setNovoItem] = useState<any>({ tipo: "servico", descricao: SERVICOS_PADRAO[0], quantidade: 1, custo: "", valor_venda: "" });
-  const [novoCheck, setNovoCheck] = useState("");
+  const [novoItem, setNovoItem] = useDraftState<any>(`ordem:${id}:item`, { tipo: "servico", descricao: SERVICOS_PADRAO[0], quantidade: 1, custo: "", valor_venda: "" });
+  const [novoCheck, setNovoCheck] = useDraftState(`ordem:${id}:check`, "");
   const carregar = async () => {
     const [{ data: ordem }, { data: it }, { data: ck }, { data: ft }] = await Promise.all([
       db.from("ordens").select("*, clientes(nome,whatsapp), equipamentos(marca_modelo,tipo)").eq("id", id).single(),
@@ -43,7 +44,8 @@ function Detalhe() {
       db.from("checklist_itens").select("*").eq("ordem_id", id).order("posicao"),
       db.from("ordem_fotos").select("*").eq("ordem_id", id).order("created_at"),
     ]);
-    setO(ordem); setItens(it ?? []); setCheck(ck ?? []);
+    const rasc = lerRascunho<any>(`ordem:${id}:campos`);
+    setO(ordem && rasc ? { ...ordem, ...rasc } : ordem); setItens(it ?? []); setCheck(ck ?? []);
     if (ordem?.equipamento_id) {
       const { data: comps } = await db.from("equipamento_componentes")
         .select("*").eq("equipamento_id", ordem.equipamento_id).order("created_at");
@@ -56,13 +58,24 @@ function Detalhe() {
     setFotos(comUrl);
   };
   useEffect(() => { void carregar(); }, [id]);
+  // Preserva campos editáveis não salvos ao trocar de aba e voltar
+  useEffect(() => {
+    if (!o) return;
+    gravarRascunho(`ordem:${id}:campos`, {
+      problema: o.problema, diagnostico: o.diagnostico, mao_obra: o.mao_obra,
+      desconto: o.desconto, prazo_dias: o.prazo_dias, urgente: o.urgente,
+      precisa_backup: o.precisa_backup, backup_status: o.backup_status,
+      tem_formatacao: o.tem_formatacao, validade_orcamento: o.validade_orcamento,
+      observacoes: o.observacoes, senha_equipamento: o.senha_equipamento, acessorios: o.acessorios,
+    });
+  }, [o, id]);
   if (!o) return <p className="text-muted-foreground">Carregando ordem…</p>;
   const total = totalOrdem(itens.map(i => ({ quantidade: Number(i.quantidade), custo: Number(i.custo), valor_venda: Number(i.valor_venda) })),
     Number(o.mao_obra), Number(o.desconto));
   const salvar = async (patch: any) => {
     const { error } = await db.from("ordens").update({ ...patch, total }).eq("id", id);
     if (error) return toast.error(error.message);
-    setO({ ...o, ...patch, total }); toast.success("Ordem salva.");
+    limparRascunho(`ordem:${id}:campos`); setO({ ...o, ...patch, total }); toast.success("Ordem salva.");
   };
   const mudarStatus = async (status: string) => {
     const erro = podeAvancar(o, status);
