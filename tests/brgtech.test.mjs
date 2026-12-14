@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { totalOrdem, podeAvancar, progressoChecklist, CHECKLIST_PADRAO,
-  normalizarTelefone, mensagensWhatsApp, statusLabel, TIPOS_COMPONENTE, camposComponente,
+  normalizarTelefone, mensagensWhatsApp, podeCompartilharArquivo, statusLabel,
+  TIPOS_COMPONENTE, camposComponente,
   resumoComponente, condicaoComponente, labelCondicao } from "../src/lib/brgtech.ts";
+import { nomeArquivoOrcamento, subtotalItensPdf, linhasComponentesPdf, linhasItensPdf }
+  from "../src/lib/orcamento-pdf.ts";
 test("total soma itens, mão de obra e desconto", () => {
   assert.equal(totalOrdem([{quantidade:1,custo:100,valor_venda:180},{quantidade:2,custo:10,valor_venda:25}],120,20),330);
 });
@@ -11,16 +14,50 @@ test("formatação trava sem backup resolvido", () => {
   assert.equal(podeAvancar({tem_formatacao:true,backup_status:"backup_feito"},"pronto"),null);
   assert.equal(podeAvancar({tem_formatacao:false,backup_status:"pendente"},"pronto"),null);
 });
-test("checklist padrão e progresso", () => {
-  assert.ok(CHECKLIST_PADRAO.some(t=>t.includes("backup")));
-  assert.ok(CHECKLIST_PADRAO.some(t=>t.includes("urgente")));
+test("checklist padrão enxuto e progresso", () => {
+  assert.equal(CHECKLIST_PADRAO.length, 8);
+  assert.ok(CHECKLIST_PADRAO.some(t=>t.toLowerCase().includes("backup")));
+  assert.ok(CHECKLIST_PADRAO.some(t=>t.includes("urgência")));
+  assert.ok(CHECKLIST_PADRAO.some(t=>t.includes("Fotos de entrada")));
+  assert.ok(CHECKLIST_PADRAO.some(t=>t.includes("Fotos de saída")));
   assert.equal(progressoChecklist([{feito:true},{feito:false}]),50);
 });
 test("telefone e mensagens de WhatsApp", () => {
   assert.equal(normalizarTelefone("(17) 99673-6064"),"5517996736064");
-  const m = mensagensWhatsApp({cliente:"Maria",numero:7,total:250,prazoDias:3});
-  assert.ok(m.orcamento.includes("R$") && m.orcamento.includes("7"));
-  assert.ok(m.pronto.includes("pronto"));
+  const m = mensagensWhatsApp({cliente:"Maria",numero:7,total:250,prazoDias:3,validade:"2026-12-20"});
+  assert.ok(m.orcamento.includes("BRG Tech") && m.orcamento.includes("PDF"));
+  assert.ok(m.orcamento.includes("R$") && m.orcamento.includes("nº 7"));
+  assert.ok(m.orcamento.includes("20/12/2026") && m.orcamento.includes("aprovado"));
+  assert.ok(m.pronto.includes("pronto para retirada"));
+});
+test("compartilhamento nativo com arquivo só quando suportado", () => {
+  const arquivo = { name: "orcamento.pdf" };
+  assert.equal(podeCompartilharArquivo(
+    { share: () => {}, canShare: d => d.files[0] === arquivo }, arquivo), true);
+  assert.equal(podeCompartilharArquivo({ share: () => {} }, arquivo), false);
+  assert.equal(podeCompartilharArquivo(
+    { share: () => {}, canShare: () => { throw new Error("x"); } }, arquivo), false);
+  assert.equal(podeCompartilharArquivo(null, arquivo), false);
+});
+test("linhas do PDF: componentes, itens e subtotal", () => {
+  assert.equal(nomeArquivoOrcamento(3), "orcamento-brgtech-3.pdf");
+  const itens = [
+    { tipo: "servico", descricao: "Limpeza completa", quantidade: 1, valor_venda: 80 },
+    { tipo: "peca", descricao: "SSD 512 GB", quantidade: 2, valor_venda: 250 },
+  ];
+  assert.equal(subtotalItensPdf(itens), 580);
+  const li = linhasItensPdf(itens);
+  assert.equal(li[0][0], "Serviço"); assert.equal(li[1][0], "Peça");
+  assert.ok(li[1][4].includes("500"));
+  const lc = linhasComponentesPdf([
+    { tipo: "memoria_ram", marca: "Kingston", modelo: "Fury", quantidade: 2,
+      condicao: "usado", specs: { capacidade: "8 GB", tipo_ddr: "DDR4" } },
+    { tipo: "processador", marca: "AMD", modelo: "Ryzen 5 5600", quantidade: 1,
+      condicao: "novo", data_instalacao: "2020-01-01", specs: { frequencia: "3,5 GHz" } },
+  ]);
+  assert.deepEqual(lc[0].slice(0, 4), ["Memória RAM", "Kingston Fury", "2", "Usado"]);
+  assert.ok(lc[0][4].includes("8 GB"));
+  assert.equal(lc[1][3], "Usado"); // novo antigo já virou usado
 });
 test("rótulos de status", () => assert.equal(statusLabel("aguardando_peca"),"Aguardando peça"));
 

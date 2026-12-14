@@ -23,3 +23,21 @@ As mensagens de WhatsApp apenas abrem a conversa com texto pronto — nada é en
 9. O **checklist** de cada orçamento fica no topo da tela da ordem (botão "✓ Checklist"
    no cabeçalho e selo de progresso na lista de ordens). Ele é gerado ao criar o orçamento;
    se algum orçamento antigo estiver sem, use o botão **"Gerar checklist padrão"** dentro dele.
+
+## Orçamento profissional, WhatsApp com PDF e checklist enxuto (atualização)
+
+10. Rode o SQL `supabase/migrations/20261214140000_brgtech_checklist_enxuto.sql`
+    (idempotente): orçamentos **novos** passam a nascer com o checklist enxuto de
+    **8 itens** (backup, prazo/urgência, senha/acessórios, fotos de entrada,
+    diagnóstico/aprovação, serviço/testes, fotos de saída, cliente avisado/pagamento).
+    Ordens antigas mantêm o checklist que já têm, inclusive as de 15 itens.
+11. O **PDF do orçamento** agora é um documento profissional azul/preto/dourado:
+    cabeçalho BRG Tech com WhatsApp, cliente, equipamento com ilustração de
+    computador ou notebook (conforme o tipo), problema/diagnóstico, listagem das
+    peças cadastradas do equipamento, tabela de serviços/peças, mão de obra,
+    desconto, total destacado, prazo, validade e observações.
+12. **Enviar orçamento no WhatsApp (PDF)**: no celular abre o compartilhamento
+    nativo com o PDF já anexado — é só escolher a conversa do cliente. No
+    computador, baixa o PDF e abre a conversa com a mensagem pronta; anexe o
+    arquivo baixado e envie. Envio 100% automático, sem tocar em nada, exigiria
+    a API oficial do WhatsApp (conta Meta) ou um servidor com GOWA.

@@ -79,7 +79,7 @@ function Ordens() {
           <label className="flex items-center gap-3 pt-6 text-sm">
             <Switch checked={form.urgente} onCheckedChange={v => setForm({ ...form, urgente: v })} /> É urgente</label>
           <p className="text-sm text-muted-foreground sm:col-span-2">
-            Ao criar, o <strong>checklist da manutenção</strong> (backup, prazo, urgência e mais 12 itens)
+            Ao criar, o <strong>checklist enxuto da manutenção</strong> (8 itens: backup, prazo/urgência, fotos, testes…)
             é gerado automaticamente e a tela do orçamento já abre nele, no topo.</p>
           <Button className="sm:col-span-2" onClick={criar}>Criar orçamento e abrir o checklist</Button>
         </CardContent></Card>

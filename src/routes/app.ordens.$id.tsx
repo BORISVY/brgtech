@@ -14,8 +14,9 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
 import { STATUS_ORDEM, BACKUP_OPCOES, SERVICOS_PADRAO, CHECKLIST_PADRAO, statusLabel, totalOrdem,
-  progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp,
+  progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp, podeCompartilharArquivo,
   tipoComponenteLabel, resumoComponente, labelCondicao, condicaoComponente } from "@/lib/brgtech";
+import { criarPdfOrcamento } from "@/lib/orcamento-pdf";
 export const Route = createFileRoute("/app/ordens/$id")({
   head: () => ({ meta: [
     { title: "Detalhe da ordem — BRG Tech" },
@@ -39,7 +40,7 @@ function Detalhe() {
   const [novoCheck, setNovoCheck] = useDraftState(`ordem:${id}:check`, "");
   const carregar = async () => {
     const [{ data: ordem }, { data: it }, { data: ck }, { data: ft }] = await Promise.all([
-      db.from("ordens").select("*, clientes(nome,whatsapp), equipamentos(marca_modelo,tipo)").eq("id", id).single(),
+      db.from("ordens").select("*, clientes(nome,whatsapp,endereco), equipamentos(marca_modelo,tipo,numero_serie)").eq("id", id).single(),
       db.from("ordem_itens").select("*").eq("ordem_id", id).order("created_at"),
       db.from("checklist_itens").select("*").eq("ordem_id", id).order("posicao"),
       db.from("ordem_fotos").select("*").eq("ordem_id", id).order("created_at"),
@@ -128,28 +129,43 @@ function Detalhe() {
     if (error) return toast.error(error.message);
     toast.success("Entrada pendente lançada no financeiro.");
   };
+  const montarPdf = () => criarPdfOrcamento({
+    numero: o.numero, criadoEm: o.created_at, validade: o.validade_orcamento,
+    cliente: { nome: o.clientes?.nome ?? "", whatsapp: o.clientes?.whatsapp, endereco: o.clientes?.endereco },
+    equipamento: o.equipamentos ?? null,
+    problema: o.problema, diagnostico: o.diagnostico, observacoes: o.observacoes,
+    prazoDias: o.prazo_dias, urgente: o.urgente,
+    componentes, itens, maoObra: Number(o.mao_obra), desconto: Number(o.desconto), total,
+  });
   const gerarPdf = async () => {
-    const { jsPDF } = await import("jspdf");
-    const doc = new jsPDF();
-    let y = 18;
-    doc.setFontSize(16); doc.text(`BRG Tech — Orçamento nº ${o.numero}`, 14, y); y += 9;
-    doc.setFontSize(11);
-    const linhas = [
-      `Cliente: ${o.clientes?.nome ?? ""}`,
-      `Equipamento: ${o.equipamentos ? `${o.equipamentos.tipo} ${o.equipamentos.marca_modelo}` : "—"}`,
-      `Problema: ${o.problema || "—"}`, `Diagnóstico: ${o.diagnostico || "—"}`,
-      o.prazo_dias ? `Prazo estimado: ${o.prazo_dias} dia(s)` : "",
-      o.validade_orcamento ? `Validade: ${fmtDate(o.validade_orcamento)}` : "", "",
-      ...itens.map(i => `${i.tipo === "peca" ? "Peça" : "Serviço"}: ${i.descricao} x${i.quantidade} — ${fmtBRL(Number(i.quantidade) * Number(i.valor_venda))}`),
-      `Mão de obra: ${fmtBRL(Number(o.mao_obra))}`,
-      Number(o.desconto) ? `Desconto: -${fmtBRL(Number(o.desconto))}` : "",
-      `TOTAL: ${fmtBRL(total)}`, "", "João — WhatsApp 17 99673-6064",
-    ].filter(Boolean);
-    for (const l of linhas) { doc.text(doc.splitTextToSize(l, 180), 14, y); y += 7; }
-    doc.save(`orcamento-brgtech-${o.numero}.pdf`);
+    const { doc, nomeArquivo } = await montarPdf();
+    doc.save(nomeArquivo);
+    toast.success("PDF do orçamento gerado.");
   };
   const msgs = mensagensWhatsApp({ cliente: o.clientes?.nome ?? "", numero: o.numero,
-    equipamento: o.equipamentos?.marca_modelo, total, prazoDias: o.prazo_dias });
+    equipamento: o.equipamentos?.marca_modelo, total, prazoDias: o.prazo_dias,
+    validade: o.validade_orcamento });
+  // Envia o orçamento pelo WhatsApp: no celular, o compartilhamento nativo
+  // anexa o PDF e o João só escolhe a conversa do cliente; no computador,
+  // baixa o PDF e abre a conversa com o texto pronto para anexar o arquivo.
+  // (Envio 100% automático exigiria API oficial do WhatsApp ou servidor GOWA.)
+  const enviarOrcamentoWhatsApp = async () => {
+    const { doc, blob, nomeArquivo } = await montarPdf();
+    const arquivo = new File([blob], nomeArquivo, { type: "application/pdf" });
+    if (podeCompartilharArquivo(navigator, arquivo)) {
+      try {
+        await navigator.share({ files: [arquivo], title: `Orçamento nº ${o.numero} — BRG Tech`,
+          text: msgs.orcamento });
+        return;
+      } catch (e: any) {
+        if (e?.name === "AbortError") return; // João cancelou o compartilhamento
+      }
+    }
+    doc.save(nomeArquivo);
+    if (o.clientes?.whatsapp)
+      window.open(linkWhatsApp(o.clientes.whatsapp, msgs.orcamento), "_blank", "noopener");
+    toast.success("PDF baixado e conversa aberta: anexe o arquivo baixado no WhatsApp e envie.");
+  };
   const botoesWhats: [string, string][] = [["Enviar orçamento", msgs.orcamento], ["Equipamento recebido", msgs.recebido],
     ["Aguardando peça", msgs.aguardandoPeca], ["Pronto para retirada", msgs.pronto], ["Lembrete de pagamento", msgs.pagamento]];
   const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
@@ -174,19 +190,18 @@ function Detalhe() {
       </div>
 
       <Card id="checklist" className="scroll-mt-24 border-2 border-primary/50">
-        <CardHeader><CardTitle>✓ Checklist deste orçamento / manutenção — {progresso}%</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            O checklist é gerado automaticamente ao criar o orçamento e fica aqui, no topo da tela,
-            valendo para o orçamento e para a ordem aprovada. Marque cada item conforme for fazendo.</p>
-          <Progress value={progresso} />
+        <CardHeader className="pb-2"><CardTitle className="text-base">
+          ✓ Checklist da manutenção — {progresso}%</CardTitle></CardHeader>
+        <CardContent className="space-y-2 pt-0">
+          <Progress value={progresso} className="h-1.5" />
           {!check.length && (
-            <div className="rounded-lg border border-primary/40 p-3 text-sm">
-              <p className="mb-2">Este orçamento ainda não tem checklist.</p>
-              <Button onClick={gerarChecklist}>Gerar checklist padrão (15 itens)</Button>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 p-2 text-sm">
+              <span>Este orçamento ainda não tem checklist.</span>
+              <Button size="sm" onClick={gerarChecklist}>
+                Gerar checklist padrão ({CHECKLIST_PADRAO.length} itens)</Button>
             </div>
           )}
-          {!!check.length && !!faltamPadrao.length && (
+          {check.length > 0 && check.length < CHECKLIST_PADRAO.length && !!faltamPadrao.length && (
             <Button size="sm" variant="outline" onClick={gerarChecklist}>
               Adicionar itens padrão que faltam ({faltamPadrao.length})</Button>
           )}
@@ -199,12 +214,13 @@ function Detalhe() {
             <label className="flex items-center gap-3 pt-6 text-sm">
               <Switch checked={o.urgente} onCheckedChange={v => setO({ ...o, urgente: v })} /> É urgente</label>
           </div>
-          <div className="space-y-1">
+          <div className="grid gap-x-4 sm:grid-cols-2">
             {check.map(c => (
-              <div key={c.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-primary/5">
+              <div key={c.id} className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-primary/5">
                 <Checkbox checked={c.feito} onCheckedChange={() => toggleCheck(c)} />
                 <span className={c.feito ? "text-muted-foreground line-through" : ""}>{c.titulo}</span>
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => delCheck(c.id)}>Remover</Button>
+                <Button size="sm" variant="ghost" className="ml-auto h-6 px-1.5 text-xs"
+                  onClick={() => delCheck(c.id)}>Remover</Button>
               </div>
             ))}
           </div>
@@ -309,13 +325,24 @@ function Detalhe() {
         </CardContent></Card>
 
       <Card id="acoes" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Ações</CardTitle></CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {o.clientes?.whatsapp ? botoesWhats.map(([label, texto]) => (
-            <Button key={label} asChild variant="outline">
-              <a href={linkWhatsApp(o.clientes.whatsapp, texto)} target="_blank" rel="noreferrer">WhatsApp: {label}</a></Button>
-          )) : <p className="text-sm text-muted-foreground">Cadastre o WhatsApp do cliente para liberar as mensagens prontas.</p>}
-          <Button variant="outline" onClick={gerarPdf}>Gerar PDF do orçamento</Button>
-          <Button variant="outline" onClick={lancarFinanceiro}>Lançar total no financeiro (pendente)</Button>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={enviarOrcamentoWhatsApp}>Enviar orçamento no WhatsApp (PDF)</Button>
+            <Button variant="outline" onClick={gerarPdf}>Baixar PDF do orçamento</Button>
+            <Button variant="outline" onClick={lancarFinanceiro}>Lançar total no financeiro (pendente)</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            No celular, o botão principal abre o compartilhamento já com o PDF anexado — é só escolher
+            a conversa do cliente no WhatsApp. No computador, ele baixa o PDF e abre a conversa com
+            a mensagem pronta; aí é só anexar o arquivo baixado. Envio 100% automático, sem você
+            tocar em nada, exigiria a API oficial do WhatsApp (conta Meta) ou um servidor com GOWA,
+            como nos seus outros projetos.</p>
+          <div className="flex flex-wrap gap-2">
+            {o.clientes?.whatsapp ? botoesWhats.slice(1).map(([label, texto]) => (
+              <Button key={label} asChild variant="outline" size="sm">
+                <a href={linkWhatsApp(o.clientes.whatsapp, texto)} target="_blank" rel="noreferrer">WhatsApp: {label}</a></Button>
+            )) : <p className="text-sm text-muted-foreground">Cadastre o WhatsApp do cliente para liberar as mensagens prontas.</p>}
+          </div>
         </CardContent></Card>
     </div>
   );

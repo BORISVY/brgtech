@@ -21,11 +21,20 @@ export function podeAvancar(o: { tem_formatacao: boolean; backup_status: string 
 }
 export const SERVICOS_PADRAO = ["Limpeza completa","Troca de pasta térmica","Montagem",
   "Formatação e reinstalação de sistema","Instalação de novos componentes","Diagnóstico","Outro serviço"];
-export const CHECKLIST_PADRAO = ["Confirmar se precisa de backup","Definir prazo com o cliente",
-  "Verificar se é urgente","Anotar senha do equipamento","Conferir carregador e acessórios recebidos",
-  "Conferir estado físico e tirar fotos de entrada","Fazer diagnóstico","Orçamento aprovado pelo cliente",
-  "Peça pedida (se precisar)","Peça chegou (se precisar)","Executar o serviço","Testes finais feitos",
-  "Tirar fotos de saída","Cliente avisado que está pronto","Pagamento recebido ou combinado"];
+// Checklist enxuto (8 itens essenciais). Ordens antigas com os 15 itens
+// anteriores continuam funcionando; o padrão novo vale para orçamentos novos
+// (seed no banco atualizado pela migration 20261214140000) e para o botão
+// "gerar checklist padrão".
+export const CHECKLIST_PADRAO = [
+  "Backup confirmado (precisa / feito / não precisa)",
+  "Prazo e urgência definidos com o cliente",
+  "Senha e acessórios recebidos",
+  "Fotos de entrada tiradas",
+  "Diagnóstico feito e orçamento aprovado",
+  "Serviço executado e testes finais feitos",
+  "Fotos de saída tiradas",
+  "Cliente avisado e pagamento combinado/recebido",
+];
 export const progressoChecklist = (itens: { feito: boolean }[]) =>
   itens.length ? Math.round((itens.filter(i => i.feito).length / itens.length) * 100) : 0;
 export interface ItemOrdem { quantidade: number; custo: number; valor_venda: number }
@@ -42,17 +51,34 @@ export const linkWhatsApp = (telefone: string, texto: string) =>
   `https://wa.me/${normalizarTelefone(telefone)}?text=${encodeURIComponent(texto)}`;
 const brl = (v: number) => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export function mensagensWhatsApp(o: {
-  cliente: string; numero: number; equipamento?: string; total: number; prazoDias?: number | null;
+  cliente: string; numero: number; equipamento?: string; total: number;
+  prazoDias?: number | null; validade?: string | null;
 }) {
   const eq = o.equipamento ? ` (${o.equipamento})` : "";
-  const prazo = o.prazoDias ? ` Prazo estimado: ${o.prazoDias} dia(s).` : "";
+  const prazo = o.prazoDias ? `\n⏱ Prazo estimado: ${o.prazoDias} dia(s) após a aprovação.` : "";
+  const validade = o.validade
+    ? `\n📅 Orçamento válido até ${new Date(o.validade + "T00:00:00").toLocaleDateString("pt-BR")}.` : "";
   return {
-    orcamento: `Olá, ${o.cliente}! Aqui é o João. O orçamento da ordem nº ${o.numero}${eq} ficou em ${brl(o.total)}.${prazo} Posso seguir com o serviço?`,
-    recebido: `Olá, ${o.cliente}! Recebi seu equipamento${eq} e já registrei na ordem nº ${o.numero}. Te aviso por aqui de qualquer novidade.`,
-    aguardandoPeca: `Olá, ${o.cliente}! Sua ordem nº ${o.numero}${eq} está aguardando a chegada de uma peça. Assim que chegar, sigo com o serviço e te aviso.`,
-    pronto: `Olá, ${o.cliente}! Seu equipamento${eq} está pronto para retirada. Total: ${brl(o.total)}. Pode passar quando quiser, só me avisar.`,
-    pagamento: `Olá, ${o.cliente}! Passando para lembrar do pagamento da ordem nº ${o.numero}, no valor de ${brl(o.total)}. Qualquer dúvida, me chama por aqui.`,
+    orcamento: `Olá, ${o.cliente}! Aqui é o João, da *BRG Tech* 🔧\n\nSegue o orçamento nº ${o.numero}${eq} em PDF, com todos os detalhes.\n💰 *Total: ${brl(o.total)}*${prazo}${validade}\n\nSe estiver tudo certo, é só responder *aprovado* por aqui que eu já começo o serviço. Qualquer dúvida, me chama!`,
+    recebido: `Olá, ${o.cliente}! Aqui é o João, da *BRG Tech* 🔧\n\nRecebi seu equipamento${eq} e registrei na ordem nº ${o.numero}. Vou fazer o diagnóstico e te mando o orçamento por aqui antes de qualquer serviço.`,
+    aguardandoPeca: `Olá, ${o.cliente}! Passando para atualizar sua ordem nº ${o.numero}${eq}: estamos aguardando a chegada de uma peça. Assim que ela chegar, sigo com o serviço e te aviso por aqui. Obrigado pela paciência! 🙏`,
+    pronto: `Olá, ${o.cliente}! Boa notícia ✅ Seu equipamento${eq} está *pronto para retirada*.\n💰 Total: *${brl(o.total)}*\nPode passar quando quiser — só me avisar antes para eu deixar tudo separado. Obrigado pela confiança!`,
+    pagamento: `Olá, ${o.cliente}! Aqui é o João, da BRG Tech. Passando só para lembrar do pagamento da ordem nº ${o.numero}, no valor de *${brl(o.total)}*. Se já tiver pago, desconsidera esta mensagem. Qualquer dúvida, me chama por aqui. 🙏`,
   };
+}
+
+// Compartilhamento nativo com arquivo (celular): permite escolher o WhatsApp
+// do cliente já com o PDF anexado. Sem isso, o fluxo é baixar o PDF e abrir
+// a conversa no wa.me para anexar manualmente — envio 100% automático
+// exigiria a API oficial do WhatsApp (conta Meta) ou um servidor com GOWA.
+export function podeCompartilharArquivo(
+  nav: { share?: unknown; canShare?: (d: any) => boolean } | null | undefined,
+  arquivo: unknown,
+): boolean {
+  try {
+    return !!nav && typeof nav.share === "function" && typeof nav.canShare === "function" &&
+      nav.canShare({ files: [arquivo] });
+  } catch { return false; }
 }
 
 // ---- Componentes do equipamento ----
