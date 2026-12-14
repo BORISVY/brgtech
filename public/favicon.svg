@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BRG Tech">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#020617"/>
+      <stop offset="0.52" stop-color="#0b2a6b"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="letter" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.58" stop-color="#dbeafe"/>
+      <stop offset="1" stop-color="#7dd3fc"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.22" cy="0.12" r="0.75">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#2563eb" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#020617" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#glow)"/>
+  <rect x="18" y="18" width="476" height="476" rx="106" fill="none" stroke="#7dd3fc" stroke-opacity="0.42" stroke-width="4"/>
+
+  <!-- Circuit traces -->
+  <g fill="none" stroke="#38bdf8" stroke-opacity="0.58" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M58 402h72l34-34"/>
+    <path d="M454 110h-66l-34 34"/>
+    <path d="M72 92v58l34 34"/>
+  </g>
+  <g fill="#bae6fd">
+    <circle cx="58" cy="402" r="14"/>
+    <circle cx="454" cy="110" r="14"/>
+    <circle cx="72" cy="92" r="12"/>
+  </g>
+
+  <!-- Geometric B -->
+  <path fill="url(#letter)" fill-rule="evenodd" d="M142 108h158c72 0 116 37 116 96 0 39-21 68-58 84 45 13 72 45 72 82 0 50-42 82-108 82H142V108Zm72 64v52h76c24 0 38-10 38-26s-14-26-38-26h-76Zm0 116v64h92c27 0 42-11 42-32s-15-32-42-32h-92Z"/>
+
+  <!-- Tech spark -->
+  <path fill="#7dd3fc" d="m421 354 10 27 27 10-27 10-10 27-10-27-27-10 27-10 10-27Z"/>
+</svg>

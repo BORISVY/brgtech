@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ExampleVisual, HeroTechVisual } from "@/components/tech-visuals";
-import { WHATSAPP_JOAO, linkWhatsApp } from "@/lib/brgtech";
+import { WHATSAPP_JOAO, linkWhatsApp, linkWhatsAppAdaptativo } from "@/lib/brgtech";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -45,6 +45,14 @@ export const Route = createFileRoute("/")({
 });
 
 const whatsapp = (texto: string) => linkWhatsApp(WHATSAPP_JOAO, texto);
+const abrirWhatsApp = (texto: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+  event.preventDefault();
+  window.open(
+    linkWhatsAppAdaptativo(WHATSAPP_JOAO, texto, navigator.userAgent),
+    "_blank",
+    "noopener,noreferrer",
+  );
+};
 
 const SERVICOS = [
   {
@@ -266,6 +274,7 @@ function BotaoWhatsApp({
   return (
     <a
       href={whatsapp(texto)}
+      onClick={abrirWhatsApp(texto)}
       target="_blank"
       rel="noreferrer"
       className={cn(
@@ -368,6 +377,7 @@ function Home() {
             </Link>
             <a
               href={whatsapp("Olá, João! Quero um orçamento de manutenção para meu computador ou notebook.")}
+              onClick={abrirWhatsApp("Olá, João! Quero um orçamento de manutenção para meu computador ou notebook.")}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-blue-600 px-4 text-sm font-bold text-white shadow-[0_10px_28px_rgba(37,99,235,0.42)] transition hover:-translate-y-0.5 hover:bg-blue-500"
@@ -474,6 +484,7 @@ function Home() {
                       </ul>
                       <a
                         href={whatsapp(`Olá, João! Quero saber mais sobre ${servico.titulo.toLowerCase()} para meu equipamento.`)}
+                        onClick={abrirWhatsApp(`Olá, João! Quero saber mais sobre ${servico.titulo.toLowerCase()} para meu equipamento.`)}
                         target="_blank"
                         rel="noreferrer"
                         className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-blue-700 transition hover:gap-3 hover:text-blue-500"
@@ -796,6 +807,7 @@ function Home() {
 
       <a
         href={whatsapp("Olá, João! Quero um orçamento de manutenção para meu computador ou notebook.")}
+        onClick={abrirWhatsApp("Olá, João! Quero um orçamento de manutenção para meu computador ou notebook.")}
         target="_blank"
         rel="noreferrer"
         aria-label="Pedir orçamento pelo WhatsApp"

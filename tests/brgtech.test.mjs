@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { totalOrdem, podeAvancar, podeExcluirOrdem, podeExcluirCliente,
   progressoChecklist, CHECKLIST_PADRAO,
-  normalizarTelefone, mensagensWhatsApp, podeCompartilharArquivo, statusLabel,
+  normalizarTelefone, linkWhatsAppAdaptativo, mensagensWhatsApp, podeCompartilharArquivo, statusLabel,
   TIPOS_COMPONENTE, camposComponente,
   resumoComponente, condicaoComponente, labelCondicao } from "../src/lib/brgtech.ts";
 import { nomeArquivoOrcamento, subtotalItensPdf, linhasComponentesPdf, linhasItensPdf }
@@ -38,6 +38,10 @@ test("telefone e mensagens de WhatsApp", () => {
   assert.ok(m.orcamento.includes("R$") && m.orcamento.includes("nº 7"));
   assert.ok(m.orcamento.includes("20/12/2026") && m.orcamento.includes("aprovado"));
   assert.ok(m.pronto.includes("pronto para retirada"));
+  assert.ok(linkWhatsAppAdaptativo("17 99673-6064", "Olá", "Mozilla/5.0 (Windows NT 10.0)")
+    .startsWith("https://web.whatsapp.com/send?phone=5517996736064&text="));
+  assert.ok(linkWhatsAppAdaptativo("17 99673-6064", "Olá", "Mozilla/5.0 (iPhone; CPU iPhone OS)")
+    .startsWith("https://wa.me/5517996736064?text="));
 });
 test("compartilhamento nativo com arquivo só quando suportado", () => {
   const arquivo = { name: "orcamento.pdf" };

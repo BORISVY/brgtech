@@ -57,6 +57,14 @@ export function normalizarTelefone(t: string) {
 }
 export const linkWhatsApp = (telefone: string, texto: string) =>
   `https://wa.me/${normalizarTelefone(telefone)}?text=${encodeURIComponent(texto)}`;
+// No computador, o wa.me cai na tela intermediária do api.whatsapp.com e pode
+// tentar abrir o app de desktop. Direto no WhatsApp Web evita essa tela de
+// erro; no celular, o wa.me abre o aplicativo normalmente.
+export function linkWhatsAppAdaptativo(telefone: string, texto: string, userAgent = "") {
+  const celular = /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
+  if (celular || !userAgent) return linkWhatsApp(telefone, texto);
+  return `https://web.whatsapp.com/send?phone=${normalizarTelefone(telefone)}&text=${encodeURIComponent(texto)}`;
+}
 const brl = (v: number) => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export function mensagensWhatsApp(o: {
   cliente: string; numero: number; equipamento?: string; total: number;
