@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { ExampleVisual, HeroTechVisual } from "@/components/tech-visuals";
+import { AmbientMusic } from "@/components/ambient-music";
 import { WHATSAPP_JOAO, linkWhatsApp, linkWhatsAppAdaptativo } from "@/lib/brgtech";
 import { cn } from "@/lib/utils";
 
@@ -804,6 +805,8 @@ function Home() {
           BRG Tech · João · WhatsApp {WHATSAPP_JOAO}
         </p>
       </footer>
+
+      <AmbientMusic />
 
       <a
         href={whatsapp("Olá, João! Quero um orçamento de manutenção para meu computador ou notebook.")}
