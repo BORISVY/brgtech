@@ -1,0 +1,233 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
+import { toast } from "sonner";
+import { fmtBRL, fmtDate } from "@/lib/format";
+import { STATUS_ORDEM, BACKUP_OPCOES, SERVICOS_PADRAO, statusLabel, totalOrdem,
+  progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp } from "@/lib/brgtech";
+export const Route = createFileRoute("/app/ordens/$id")({ component: Detalhe });
+const db = supabase as never as { from: (t: string) => any; storage: any };
+function Detalhe() {
+  const { id } = Route.useParams();
+  const [o, setO] = useState<any>(null);
+  const [itens, setItens] = useState<any[]>([]);
+  const [check, setCheck] = useState<any[]>([]);
+  const [fotos, setFotos] = useState<any[]>([]);
+  const [novoItem, setNovoItem] = useState<any>({ tipo: "servico", descricao: SERVICOS_PADRAO[0], quantidade: 1, custo: "", valor_venda: "" });
+  const [novoCheck, setNovoCheck] = useState("");
+  const carregar = async () => {
+    const [{ data: ordem }, { data: it }, { data: ck }, { data: ft }] = await Promise.all([
+      db.from("ordens").select("*, clientes(nome,whatsapp), equipamentos(marca_modelo,tipo)").eq("id", id).single(),
+      db.from("ordem_itens").select("*").eq("ordem_id", id).order("created_at"),
+      db.from("checklist_itens").select("*").eq("ordem_id", id).order("posicao"),
+      db.from("ordem_fotos").select("*").eq("ordem_id", id).order("created_at"),
+    ]);
+    setO(ordem); setItens(it ?? []); setCheck(ck ?? []);
+    const comUrl = await Promise.all((ft ?? []).map(async (f: any) => {
+      const { data } = await db.storage.from("ordem-fotos").createSignedUrl(f.path, 3600);
+      return { ...f, url: data?.signedUrl };
+    }));
+    setFotos(comUrl);
+  };
+  useEffect(() => { void carregar(); }, [id]);
+  if (!o) return <p className="text-muted-foreground">Carregando ordem…</p>;
+  const total = totalOrdem(itens.map(i => ({ quantidade: Number(i.quantidade), custo: Number(i.custo), valor_venda: Number(i.valor_venda) })),
+    Number(o.mao_obra), Number(o.desconto));
+  const salvar = async (patch: any) => {
+    const { error } = await db.from("ordens").update({ ...patch, total }).eq("id", id);
+    if (error) return toast.error(error.message);
+    setO({ ...o, ...patch, total }); toast.success("Ordem salva.");
+  };
+  const mudarStatus = async (status: string) => {
+    const erro = podeAvancar(o, status);
+    if (erro) return toast.error(erro);
+    await salvar({ status });
+  };
+  const addItem = async () => {
+    if (!novoItem.descricao.trim()) return toast.error("Descreva o item.");
+    const { error } = await db.from("ordem_itens").insert({ ordem_id: id, tipo: novoItem.tipo,
+      descricao: novoItem.descricao, quantidade: Number(novoItem.quantidade) || 1,
+      custo: Number(novoItem.custo) || 0, valor_venda: Number(novoItem.valor_venda) || 0 });
+    if (error) return toast.error(error.message);
+    if (/format/i.test(novoItem.descricao) && !o.tem_formatacao) await salvar({ tem_formatacao: true });
+    void carregar();
+  };
+  const delItem = async (itemId: string) => { await db.from("ordem_itens").delete().eq("id", itemId); void carregar(); };
+  const toggleCheck = async (item: any) => {
+    await db.from("checklist_itens").update({ feito: !item.feito }).eq("id", item.id);
+    setCheck(check.map(c => c.id === item.id ? { ...c, feito: !c.feito } : c));
+  };
+  const addCheck = async () => {
+    if (!novoCheck.trim()) return;
+    const { error } = await db.from("checklist_itens").insert({ ordem_id: id, titulo: novoCheck, posicao: check.length + 1 });
+    if (error) return toast.error(error.message);
+    setNovoCheck(""); void carregar();
+  };
+  const delCheck = async (cid: string) => { await db.from("checklist_itens").delete().eq("id", cid); void carregar(); };
+  const enviarFoto = async (tipo: string, file: File | undefined) => {
+    if (!file) return;
+    const path = `${id}/${tipo}-${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    const { error } = await db.storage.from("ordem-fotos").upload(path, file);
+    if (error) return toast.error(error.message);
+    await db.from("ordem_fotos").insert({ ordem_id: id, tipo, path });
+    toast.success("Foto anexada."); void carregar();
+  };
+  const lancarFinanceiro = async () => {
+    const { error } = await db.from("financeiro").insert({ ordem_id: id, tipo: "entrada",
+      descricao: `Ordem nº ${o.numero} — ${o.clientes?.nome ?? "cliente"}`, valor: total,
+      forma_pagamento: "pix", status: "pendente" });
+    if (error) return toast.error(error.message);
+    toast.success("Entrada pendente lançada no financeiro.");
+  };
+  const gerarPdf = async () => {
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF();
+    let y = 18;
+    doc.setFontSize(16); doc.text(`BRG Tech — Orçamento nº ${o.numero}`, 14, y); y += 9;
+    doc.setFontSize(11);
+    const linhas = [
+      `Cliente: ${o.clientes?.nome ?? ""}`,
+      `Equipamento: ${o.equipamentos ? `${o.equipamentos.tipo} ${o.equipamentos.marca_modelo}` : "—"}`,
+      `Problema: ${o.problema || "—"}`, `Diagnóstico: ${o.diagnostico || "—"}`,
+      o.prazo_dias ? `Prazo estimado: ${o.prazo_dias} dia(s)` : "",
+      o.validade_orcamento ? `Validade: ${fmtDate(o.validade_orcamento)}` : "", "",
+      ...itens.map(i => `${i.tipo === "peca" ? "Peça" : "Serviço"}: ${i.descricao} x${i.quantidade} — ${fmtBRL(Number(i.quantidade) * Number(i.valor_venda))}`),
+      `Mão de obra: ${fmtBRL(Number(o.mao_obra))}`,
+      Number(o.desconto) ? `Desconto: -${fmtBRL(Number(o.desconto))}` : "",
+      `TOTAL: ${fmtBRL(total)}`, "", "João — WhatsApp 17 99673-6064",
+    ].filter(Boolean);
+    for (const l of linhas) { doc.text(doc.splitTextToSize(l, 180), 14, y); y += 7; }
+    doc.save(`orcamento-brgtech-${o.numero}.pdf`);
+  };
+  const msgs = mensagensWhatsApp({ cliente: o.clientes?.nome ?? "", numero: o.numero,
+    equipamento: o.equipamentos?.marca_modelo, total, prazoDias: o.prazo_dias });
+  const botoesWhats: [string, string][] = [["Enviar orçamento", msgs.orcamento], ["Equipamento recebido", msgs.recebido],
+    ["Aguardando peça", msgs.aguardandoPeca], ["Pronto para retirada", msgs.pronto], ["Lembrete de pagamento", msgs.pagamento]];
+  const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
+  const progresso = progressoChecklist(check);
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Link to="/app/ordens" className="text-sm text-muted-foreground hover:text-primary">← Ordens</Link>
+        <h1 className="font-display text-3xl font-bold text-gold-gradient">Ordem nº {o.numero}</h1>
+        <Badge variant="outline">{statusLabel(o.status)}</Badge>
+        {o.urgente && <Badge variant="destructive">Urgente</Badge>}
+        <span className="text-muted-foreground">{o.clientes?.nome}{o.equipamentos ? ` · ${o.equipamentos.marca_modelo}` : ""}</span>
+      </div>
+
+      <Card className="border-primary/30"><CardHeader><CardTitle>Checklist da manutenção — {progresso}%</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <Progress value={progresso} />
+          <div className="grid gap-2 sm:grid-cols-3">
+            <div><Label>Precisa de backup?</Label>
+              <select className={sel} value={o.backup_status} onChange={e => setO({ ...o, backup_status: e.target.value })}>
+                {BACKUP_OPCOES.map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+            <div><Label>Prazo (dias)</Label>
+              <Input type="number" min="0" value={o.prazo_dias ?? ""} onChange={e => setO({ ...o, prazo_dias: e.target.value ? Number(e.target.value) : null })} /></div>
+            <label className="flex items-center gap-3 pt-6 text-sm">
+              <Switch checked={o.urgente} onCheckedChange={v => setO({ ...o, urgente: v })} /> É urgente</label>
+          </div>
+          <div className="space-y-1">
+            {check.map(c => (
+              <div key={c.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-primary/5">
+                <Checkbox checked={c.feito} onCheckedChange={() => toggleCheck(c)} />
+                <span className={c.feito ? "text-muted-foreground line-through" : ""}>{c.titulo}</span>
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => delCheck(c.id)}>Remover</Button>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input placeholder="Novo item do checklist…" value={novoCheck} onChange={e => setNovoCheck(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && addCheck()} />
+            <Button variant="outline" onClick={addCheck}>Adicionar</Button>
+          </div>
+        </CardContent></Card>
+
+      <Card className="border-primary/20"><CardHeader><CardTitle>Dados da ordem</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          <div><Label>Status</Label>
+            <select className={sel} value={o.status} onChange={e => mudarStatus(e.target.value)}>
+              {STATUS_ORDEM.map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <p className="mt-1 text-xs text-muted-foreground">Ao aprovar, o orçamento vira ordem de serviço. Entregue nunca é apagada — só cancelar.</p></div>
+          <div><Label>Validade do orçamento</Label>
+            <Input type="date" value={o.validade_orcamento ?? ""} onChange={e => setO({ ...o, validade_orcamento: e.target.value || null })} /></div>
+          <div><Label>Problema relatado</Label><Textarea value={o.problema} onChange={e => setO({ ...o, problema: e.target.value })} /></div>
+          <div><Label>Diagnóstico</Label><Textarea value={o.diagnostico} onChange={e => setO({ ...o, diagnostico: e.target.value })} /></div>
+          <div><Label>Senha do equipamento</Label><Input value={o.senha_equipamento} onChange={e => setO({ ...o, senha_equipamento: e.target.value })} /></div>
+          <div><Label>Carregador / acessórios recebidos</Label><Input value={o.acessorios} onChange={e => setO({ ...o, acessorios: e.target.value })} placeholder="Ex.: carregador original, mouse" /></div>
+          <div><Label>Mão de obra (R$)</Label><Input type="number" step="0.01" value={o.mao_obra} onChange={e => setO({ ...o, mao_obra: Number(e.target.value) })} /></div>
+          <div><Label>Desconto (R$)</Label><Input type="number" step="0.01" value={o.desconto} onChange={e => setO({ ...o, desconto: Number(e.target.value) })} /></div>
+          <label className="flex items-center gap-3 text-sm">
+            <Switch checked={o.tem_formatacao} onCheckedChange={v => setO({ ...o, tem_formatacao: v })} />
+            Inclui formatação (exige confirmação de backup)</label>
+          <div><Label>Observações</Label><Textarea value={o.observacoes} onChange={e => setO({ ...o, observacoes: e.target.value })} /></div>
+          <Button className="sm:col-span-2" onClick={() => salvar({ problema: o.problema, diagnostico: o.diagnostico,
+            prazo_dias: o.prazo_dias, validade_orcamento: o.validade_orcamento, urgente: o.urgente,
+            backup_status: o.backup_status, senha_equipamento: o.senha_equipamento, acessorios: o.acessorios,
+            mao_obra: o.mao_obra, desconto: o.desconto, tem_formatacao: o.tem_formatacao, observacoes: o.observacoes })}>
+            Salvar ordem · Total {fmtBRL(total)}</Button>
+        </CardContent></Card>
+
+      <Card className="border-primary/20"><CardHeader><CardTitle>Serviços e peças</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          {itens.map(i => (
+            <div key={i.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm">
+              <Badge variant="outline">{i.tipo === "peca" ? "Peça" : "Serviço"}</Badge>
+              <span>{i.descricao} ×{i.quantidade}</span>
+              <span className="text-muted-foreground">custo {fmtBRL(Number(i.custo))}</span>
+              <span className="ml-auto font-semibold">{fmtBRL(Number(i.quantidade) * Number(i.valor_venda))}</span>
+              <Button size="sm" variant="ghost" onClick={() => delItem(i.id)}>Remover</Button>
+            </div>
+          ))}
+          <div className="grid gap-2 sm:grid-cols-6">
+            <select className={sel} value={novoItem.tipo} onChange={e => setNovoItem({ ...novoItem, tipo: e.target.value })}>
+              <option value="servico">Serviço</option><option value="peca">Peça</option></select>
+            <Input className="sm:col-span-2" list="servicos-padrao" value={novoItem.descricao}
+              onChange={e => setNovoItem({ ...novoItem, descricao: e.target.value })} placeholder="Descrição" />
+            <datalist id="servicos-padrao">{SERVICOS_PADRAO.map(s => <option key={s} value={s} />)}</datalist>
+            <Input type="number" step="0.01" placeholder="Custo" value={novoItem.custo} onChange={e => setNovoItem({ ...novoItem, custo: e.target.value })} />
+            <Input type="number" step="0.01" placeholder="Valor" value={novoItem.valor_venda} onChange={e => setNovoItem({ ...novoItem, valor_venda: e.target.value })} />
+            <Button variant="outline" onClick={addItem}>Adicionar</Button>
+          </div>
+          <p className="text-right text-lg font-bold">Total: {fmtBRL(total)}</p>
+        </CardContent></Card>
+
+      <Card className="border-primary/20"><CardHeader><CardTitle>Fotos de entrada e saída</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-3">
+            <label className="text-sm">Foto de entrada
+              <Input type="file" accept="image/*" onChange={e => enviarFoto("entrada", e.target.files?.[0])} /></label>
+            <label className="text-sm">Foto de saída
+              <Input type="file" accept="image/*" onChange={e => enviarFoto("saida", e.target.files?.[0])} /></label>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {fotos.map(f => f.url && (
+              <figure key={f.id} className="space-y-1">
+                <img src={f.url} alt={`Foto de ${f.tipo}`} className="h-28 w-28 rounded-lg object-cover" />
+                <figcaption className="text-center text-xs capitalize text-muted-foreground">{f.tipo}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </CardContent></Card>
+
+      <Card className="border-primary/20"><CardHeader><CardTitle>Ações</CardTitle></CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          {o.clientes?.whatsapp ? botoesWhats.map(([label, texto]) => (
+            <Button key={label} asChild variant="outline">
+              <a href={linkWhatsApp(o.clientes.whatsapp, texto)} target="_blank" rel="noreferrer">WhatsApp: {label}</a></Button>
+          )) : <p className="text-sm text-muted-foreground">Cadastre o WhatsApp do cliente para liberar as mensagens prontas.</p>}
+          <Button variant="outline" onClick={gerarPdf}>Gerar PDF do orçamento</Button>
+          <Button variant="outline" onClick={lancarFinanceiro}>Lançar total no financeiro (pendente)</Button>
+        </CardContent></Card>
+    </div>
+  );
+}

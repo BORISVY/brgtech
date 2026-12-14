@@ -1,0 +1,91 @@
+import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
+import { fmtBRL, fmtDate } from "@/lib/format";
+import { statusLabel, STATUS_ORDEM } from "@/lib/brgtech";
+export const Route = createFileRoute("/app/ordens")({ component: Ordens });
+const db = supabase as never as { from: (t: string) => any };
+function Ordens() {
+  const location = useLocation();
+  const [ordens, setOrdens] = useState<any[]>([]);
+  const [clientes, setClientes] = useState<any[]>([]);
+  const [equip, setEquip] = useState<any[]>([]);
+  const [filtro, setFiltro] = useState("todas");
+  const [form, setForm] = useState<any>({ cliente_id: "", equipamento_id: "", problema: "", urgente: false, prazo_dias: "" });
+  const carregar = async () => {
+    const [{ data: o }, { data: c }, { data: e }] = await Promise.all([
+      db.from("ordens").select("*, clientes(nome), equipamentos(marca_modelo,tipo)").order("created_at", { ascending: false }),
+      db.from("clientes").select("*").order("nome"),
+      db.from("equipamentos").select("*"),
+    ]);
+    setOrdens(o ?? []); setClientes(c ?? []); setEquip(e ?? []);
+  };
+  useEffect(() => { void carregar(); }, [location.pathname]);
+  if (location.pathname !== "/app/ordens") return <Outlet />;
+  const criar = async () => {
+    if (!form.cliente_id) return toast.error("Escolha o cliente (cadastre em Clientes se precisar).");
+    const { data, error } = await db.from("ordens").insert({
+      cliente_id: form.cliente_id, equipamento_id: form.equipamento_id || null,
+      problema: form.problema, urgente: form.urgente,
+      prazo_dias: form.prazo_dias ? Number(form.prazo_dias) : null,
+    }).select("id").single();
+    if (error) return toast.error(error.message);
+    toast.success("Orçamento criado com checklist. Abra para detalhar serviços e valores.");
+    window.location.href = `/app/ordens/${data.id}`;
+  };
+  const lista = ordens.filter(o => filtro === "todas" || o.status === filtro);
+  return (
+    <div className="space-y-6">
+      <h1 className="font-display text-3xl font-bold text-gold-gradient">Ordens e orçamentos</h1>
+      <Card className="border-primary/20"><CardHeader><CardTitle>Novo orçamento / ordem</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          <div><Label>Cliente</Label>
+            <select className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={form.cliente_id}
+              onChange={e => setForm({ ...form, cliente_id: e.target.value, equipamento_id: "" })}>
+              <option value="">Escolher cliente…</option>
+              {clientes.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
+          <div><Label>Equipamento</Label>
+            <select className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm" value={form.equipamento_id}
+              onChange={e => setForm({ ...form, equipamento_id: e.target.value })}>
+              <option value="">Sem equipamento / cadastrar depois</option>
+              {equip.filter(e => e.cliente_id === form.cliente_id).map(e =>
+                <option key={e.id} value={e.id}>{e.tipo} · {e.marca_modelo}</option>)}</select></div>
+          <div className="sm:col-span-2"><Label>Problema relatado</Label>
+            <Textarea value={form.problema} onChange={e => setForm({ ...form, problema: e.target.value })}
+              placeholder="Ex.: notebook lento e esquentando muito" /></div>
+          <div><Label>Prazo estimado (dias)</Label>
+            <Input type="number" min="0" value={form.prazo_dias} onChange={e => setForm({ ...form, prazo_dias: e.target.value })} /></div>
+          <label className="flex items-center gap-3 pt-6 text-sm">
+            <Switch checked={form.urgente} onCheckedChange={v => setForm({ ...form, urgente: v })} /> É urgente</label>
+          <Button className="sm:col-span-2" onClick={criar}>Criar orçamento</Button>
+        </CardContent></Card>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant={filtro === "todas" ? "default" : "outline"} onClick={() => setFiltro("todas")}>Todas</Button>
+        {STATUS_ORDEM.map(([v, l]) => (
+          <Button key={v} size="sm" variant={filtro === v ? "default" : "outline"} onClick={() => setFiltro(v)}>{l}</Button>
+        ))}
+      </div>
+      <div className="space-y-2">
+        {lista.map(o => (
+          <Link key={o.id} to="/app/ordens/$id" params={{ id: o.id }}
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-3 transition hover:border-primary/50">
+            <span className="font-semibold">Nº {o.numero}</span><span>{o.clientes?.nome}</span>
+            {o.equipamentos && <span className="text-sm text-muted-foreground">{o.equipamentos.marca_modelo}</span>}
+            {o.urgente && <Badge variant="destructive">Urgente</Badge>}
+            <Badge variant="outline">{statusLabel(o.status)}</Badge>
+            <span className="ml-auto text-sm text-muted-foreground">{fmtDate(o.created_at)} · {fmtBRL(Number(o.total))}</span>
+          </Link>
+        ))}
+        {!lista.length && <p className="text-sm text-muted-foreground">Nenhuma ordem neste filtro.</p>}
+      </div>
+    </div>
+  );
+}

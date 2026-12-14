@@ -1,42 +1,14 @@
-/*
- * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * - Keep every @import in this top block, above @theme and the rest of the file. Install an
- *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in the head() of
- *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
- */
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Design system definition.
- *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
- *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
- */
-
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -45,6 +17,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -53,6 +26,12 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -70,87 +49,286 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  /* BRG Tech: azul, preto e dourado */
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-deep: var(--gold-deep);
+  --color-graphite: var(--graphite);
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
 }
 
+/* Tema BRG Tech — azul profundo, preto e dourado.
+   É o tema padrão (e único): :root já nasce escuro. */
 :root {
+  color-scheme: dark;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+
+  --gold: oklch(0.78 0.13 85);
+  --gold-soft: oklch(0.86 0.09 88);
+  --gold-deep: oklch(0.55 0.11 78);
+  --graphite: oklch(0.24 0.040 258);
+
+  --background: oklch(0.13 0.035 258);
+  --foreground: oklch(0.93 0.02 92);
+
+  --card: oklch(0.18 0.040 258);
+  --card-foreground: oklch(0.93 0.02 92);
+
+  --popover: oklch(0.16 0.038 258);
+  --popover-foreground: oklch(0.93 0.02 92);
+
+  /* Dourado é a cor principal: botões, destaques, ícones */
+  --primary: oklch(0.76 0.13 85);
+  --primary-foreground: oklch(0.16 0.03 80);
+  --primary-hover: oklch(0.83 0.13 87);
+
+  /* Grafite quente como cor secundária */
+  --secondary: oklch(0.30 0.070 255);
+  --secondary-foreground: oklch(0.92 0.02 88);
+
+  --muted: oklch(0.22 0.040 258);
+  --muted-foreground: oklch(0.73 0.02 88);
+
+  --accent: oklch(0.34 0.085 252);
+  --accent-foreground: oklch(0.88 0.08 90);
+
+  --destructive: oklch(0.58 0.19 27);
+  --destructive-foreground: oklch(0.97 0.01 90);
+
+  --success: oklch(0.80 0.12 85);
+  --success-foreground: oklch(0.15 0.03 80);
+  --warning: oklch(0.80 0.14 82);
+  --warning-foreground: oklch(0.18 0.04 80);
+  --info: oklch(0.82 0.07 88);
+  --info-foreground: oklch(0.15 0.03 80);
+
+  --border: oklch(0.78 0.10 85 / 20%);
+  --input: oklch(0.78 0.10 85 / 28%);
+  --ring: oklch(0.78 0.13 85);
+
+  --chart-1: oklch(0.78 0.13 85);
+  --chart-2: oklch(0.55 0.11 78);
+  --chart-3: oklch(0.86 0.09 88);
+  --chart-4: oklch(0.42 0.05 80);
+  --chart-5: oklch(0.68 0.13 72);
+
+  --sidebar: oklch(0.11 0.032 258);
+  --sidebar-foreground: oklch(0.92 0.02 92);
+  --sidebar-primary: oklch(0.78 0.13 85);
+  --sidebar-primary-foreground: oklch(0.16 0.03 80);
+  --sidebar-accent: oklch(0.30 0.070 255);
+  --sidebar-accent-foreground: oklch(0.90 0.07 90);
+  --sidebar-border: oklch(0.78 0.10 85 / 18%);
+  --sidebar-ring: oklch(0.78 0.13 85);
 }
 
+/* .dark espelha o tema (caso algum componente force a classe) */
 .dark {
-  color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --background: oklch(0.13 0.035 258);
+  --foreground: oklch(0.93 0.02 92);
+  --card: oklch(0.18 0.040 258);
+  --card-foreground: oklch(0.93 0.02 92);
+  --popover: oklch(0.16 0.038 258);
+  --popover-foreground: oklch(0.93 0.02 92);
+  --primary: oklch(0.76 0.13 85);
+  --primary-foreground: oklch(0.16 0.03 80);
+  --primary-hover: oklch(0.83 0.13 87);
+  --secondary: oklch(0.30 0.070 255);
+  --secondary-foreground: oklch(0.92 0.02 88);
+  --muted: oklch(0.22 0.040 258);
+  --muted-foreground: oklch(0.73 0.02 88);
+  --accent: oklch(0.34 0.085 252);
+  --accent-foreground: oklch(0.88 0.08 90);
+  --destructive: oklch(0.58 0.19 27);
+  --destructive-foreground: oklch(0.97 0.01 90);
+  --border: oklch(0.78 0.10 85 / 20%);
+  --input: oklch(0.78 0.10 85 / 28%);
+  --ring: oklch(0.78 0.13 85);
+  --sidebar: oklch(0.11 0.032 258);
+  --sidebar-foreground: oklch(0.92 0.02 92);
+  --sidebar-primary: oklch(0.78 0.13 85);
+  --sidebar-primary-foreground: oklch(0.16 0.03 80);
+  --sidebar-accent: oklch(0.30 0.070 255);
+  --sidebar-accent-foreground: oklch(0.90 0.07 90);
+  --sidebar-border: oklch(0.78 0.10 85 / 18%);
+  --sidebar-ring: oklch(0.78 0.13 85);
+}
+
+/* ------------------------------------------------------------------ */
+/* Animações (CSS puro)                                                */
+/* ------------------------------------------------------------------ */
+@keyframes bm-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes bm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes bm-pop {
+  0% { opacity: 0; transform: scale(0.96) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes bm-page {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes bm-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes bm-glow {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.78 0.13 85 / 35%), 0 0 18px oklch(0.78 0.13 85 / 18%); }
+  50% { box-shadow: 0 0 0 6px oklch(0.78 0.13 85 / 0%), 0 0 30px oklch(0.78 0.13 85 / 32%); }
+}
+@keyframes bm-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes bm-line {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes bm-msg {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@layer utilities {
+  .anim-rise { animation: bm-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .anim-fade { animation: bm-fade 0.45s ease both; }
+  .anim-pop { animation: bm-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .anim-page { animation: bm-page 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .anim-msg { animation: bm-msg 0.3s ease both; }
+  .anim-glow { animation: bm-glow 2.6s ease-in-out infinite; }
+  .anim-float { animation: bm-float 4s ease-in-out infinite; }
+
+  /* Entrada escalonada dos filhos (listas, grades, agenda) */
+  .anim-stagger > * { animation: bm-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .anim-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+  .anim-stagger > *:nth-child(2) { animation-delay: 0.07s; }
+  .anim-stagger > *:nth-child(3) { animation-delay: 0.12s; }
+  .anim-stagger > *:nth-child(4) { animation-delay: 0.17s; }
+  .anim-stagger > *:nth-child(5) { animation-delay: 0.22s; }
+  .anim-stagger > *:nth-child(6) { animation-delay: 0.27s; }
+  .anim-stagger > *:nth-child(7) { animation-delay: 0.32s; }
+  .anim-stagger > *:nth-child(8) { animation-delay: 0.37s; }
+  .anim-stagger > *:nth-child(9) { animation-delay: 0.42s; }
+  .anim-stagger > *:nth-child(n + 10) { animation-delay: 0.47s; }
+
+  /* Elevação + brilho dourado no hover */
+  .hover-lift {
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s ease, border-color 0.3s ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-3px);
+    border-color: oklch(0.78 0.13 85 / 55%);
+    box-shadow: 0 14px 34px oklch(0 0 0 / 45%), 0 0 0 1px oklch(0.78 0.13 85 / 18%),
+      0 6px 22px oklch(0.78 0.13 85 / 12%);
+  }
+
+  /* Título com degradê dourado */
+  .text-gold-gradient {
+    background: linear-gradient(100deg, oklch(0.86 0.09 88), oklch(0.72 0.14 82) 45%, oklch(0.88 0.08 92) 75%, oklch(0.76 0.13 85));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Faixa decorativa azul/preto/dourado */
+  .barber-stripes {
+    background: repeating-linear-gradient(
+      -45deg,
+      oklch(0.78 0.13 85) 0 14px,
+      oklch(0.12 0.008 85) 14px 28px,
+      oklch(0.42 0.05 80) 28px 42px,
+      oklch(0.12 0.008 85) 42px 56px
+    );
+  }
+
+  /* Skeleton com brilho passando */
+  .skeleton-shimmer {
+    background: linear-gradient(
+      100deg,
+      oklch(0.21 0.012 85) 40%,
+      oklch(0.30 0.03 85) 50%,
+      oklch(0.21 0.012 85) 60%
+    );
+    background-size: 200% 100%;
+    animation: bm-shimmer 1.6s linear infinite;
+  }
 }
 
 @layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
+  * { border-color: var(--color-border); }
+  html, body { height: 100%; }
+  html { scroll-behavior: smooth; }
   body {
-    background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    /* Preto profundo com brilhos suaves dourado e textura fina */
+    background-color: var(--color-background);
+    background-image:
+      radial-gradient(900px 480px at 85% -10%, oklch(0.78 0.13 85 / 9%), transparent 60%),
+      radial-gradient(800px 520px at -10% 110%, oklch(0.55 0.11 78 / 10%), transparent 60%),
+      repeating-linear-gradient(0deg, oklch(1 0 0 / 1.2%) 0 1px, transparent 1px 4px);
+    background-attachment: fixed;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+  /* Linha dourada animada sob o título principal das telas do portal */
+  main h1 {
+    position: relative;
+    padding-bottom: 0.45rem;
+  }
+  main h1::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 3.5rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-deep));
+    transform-origin: left;
+    animation: bm-line 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  ::selection {
+    background: oklch(0.78 0.13 85 / 85%);
+    color: oklch(0.16 0.03 80);
+  }
+  /* Barra de rolagem discreta em dourado */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.42 0.05 80) transparent;
+  }
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(var(--gold-deep), oklch(0.60 0.10 85));
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-track { background: transparent; }
+
+  a, button { transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease; }
+  input, select, textarea {
+    color-scheme: dark;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+  }
+  select option { background-color: oklch(0.155 0.010 85); color: var(--foreground); }
+  img { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease; }
+}
+
+/* Respeita quem prefere menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
