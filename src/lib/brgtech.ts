@@ -19,6 +19,14 @@ export function podeAvancar(o: { tem_formatacao: boolean; backup_status: string 
     return "Confirme o backup antes de formatar: backup feito, não precisa ou cliente autorizou apagar.";
   return null;
 }
+// Exclusão permanente é só para orçamento ainda não aprovado ou já cancelado
+// (ex.: teste). Ordem em andamento precisa ser cancelada antes; entregue é
+// histórico e nunca pode ser apagada.
+export const podeExcluirOrdem = (status: string) =>
+  ["orcamento_enviado", "cancelado"].includes(status);
+// Cliente com ordens não some junto: primeiro exclua os orçamentos de teste
+// ou mantenha o cadastro para preservar o histórico.
+export const podeExcluirCliente = (quantidadeOrdens: number) => quantidadeOrdens === 0;
 export const SERVICOS_PADRAO = ["Limpeza completa","Troca de pasta térmica","Montagem",
   "Formatação e reinstalação de sistema","Instalação de novos componentes","Diagnóstico","Outro serviço"];
 // Checklist enxuto (8 itens essenciais). Ordens antigas com os 15 itens

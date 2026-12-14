@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { totalOrdem, podeAvancar, progressoChecklist, CHECKLIST_PADRAO,
+import { totalOrdem, podeAvancar, podeExcluirOrdem, podeExcluirCliente,
+  progressoChecklist, CHECKLIST_PADRAO,
   normalizarTelefone, mensagensWhatsApp, podeCompartilharArquivo, statusLabel,
   TIPOS_COMPONENTE, camposComponente,
   resumoComponente, condicaoComponente, labelCondicao } from "../src/lib/brgtech.ts";
@@ -13,6 +14,14 @@ test("formatação trava sem backup resolvido", () => {
   assert.ok(podeAvancar({tem_formatacao:true,backup_status:"pendente"},"em_manutencao"));
   assert.equal(podeAvancar({tem_formatacao:true,backup_status:"backup_feito"},"pronto"),null);
   assert.equal(podeAvancar({tem_formatacao:false,backup_status:"pendente"},"pronto"),null);
+});
+test("exclusão permanente só de orçamento de teste/cancelado e cliente sem ordens", () => {
+  assert.equal(podeExcluirOrdem("orcamento_enviado"), true);
+  assert.equal(podeExcluirOrdem("cancelado"), true);
+  for (const status of ["aprovado", "aguardando_peca", "em_manutencao", "pronto", "entregue"])
+    assert.equal(podeExcluirOrdem(status), false, status);
+  assert.equal(podeExcluirCliente(0), true);
+  assert.equal(podeExcluirCliente(1), false);
 });
 test("checklist padrão enxuto e progresso", () => {
   assert.equal(CHECKLIST_PADRAO.length, 8);

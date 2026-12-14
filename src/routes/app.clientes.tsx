@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { fmtDate } from "@/lib/format";
-import { statusLabel, linkWhatsApp, TIPOS_COMPONENTE, camposComponente,
+import { statusLabel, linkWhatsApp, podeExcluirCliente, TIPOS_COMPONENTE, camposComponente,
   tipoComponenteLabel, resumoComponente, condicaoComponente, labelCondicao } from "@/lib/brgtech";
 export const Route = createFileRoute("/app/clientes")({
   head: () => ({ meta: [
@@ -44,6 +44,9 @@ function Clientes() {
   const [eqForm, setEqForm] = useDraftState<Record<string, any>>("clientes:equipamentos", {});
   const [abertos, setAbertos] = useDraftState<Record<string, boolean>>("clientes:abertos", {});
   const [compForm, setCompForm] = useDraftState<Record<string, any>>("clientes:componentes", {});
+  const [mostrarNovoCliente, setMostrarNovoCliente] = useDraftState("clientes:mostrar-novo", false);
+  const [paineis, setPaineis] = useDraftState<Record<string, string>>("clientes:paineis", {});
+  const [clienteForm, setClienteForm] = useDraftState<Record<string, any>>("clientes:editar", {});
   const carregar = async () => {
     const [{ data: c }, { data: e }, { data: o }, comp] = await Promise.all([
       db.from("clientes").select("*").order("nome"),
@@ -60,7 +63,49 @@ function Clientes() {
     if (!form.nome.trim()) return toast.error("Informe o nome do cliente.");
     const { error } = await db.from("clientes").insert(form);
     if (error) return toast.error(error.message);
-    setForm({ nome: "", whatsapp: "", endereco: "", observacoes: "" }); toast.success("Cliente cadastrado."); void carregar();
+    setForm({ nome: "", whatsapp: "", endereco: "", observacoes: "" });
+    setMostrarNovoCliente(false); toast.success("Cliente cadastrado."); void carregar();
+  };
+  const ordensDoCliente = (clienteId: string) => ordens.filter(o => o.cliente_id === clienteId);
+  const equipDoCliente = (clienteId: string) => equip.filter(e => e.cliente_id === clienteId);
+  const alternarPainel = (c: any, painel: string) => {
+    const abrir = paineis[c.id] !== painel;
+    if (abrir && painel === "editar" && !clienteForm[c.id])
+      setClienteForm({ ...clienteForm, [c.id]: { nome: c.nome ?? "", whatsapp: c.whatsapp ?? "",
+        endereco: c.endereco ?? "", observacoes: c.observacoes ?? "" } });
+    setPaineis({ ...paineis, [c.id]: abrir ? painel : "" });
+  };
+  const salvarCliente = async (c: any) => {
+    const f = clienteForm[c.id] ?? {};
+    if (!f.nome?.trim()) return toast.error("Informe o nome do cliente.");
+    const { error } = await db.from("clientes").update({
+      nome: f.nome.trim(), whatsapp: (f.whatsapp ?? "").trim(),
+      endereco: (f.endereco ?? "").trim(), observacoes: (f.observacoes ?? "").trim(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", c.id);
+    if (error) return toast.error(error.message);
+    const proximos = { ...clienteForm }; delete proximos[c.id]; setClienteForm(proximos);
+    setPaineis({ ...paineis, [c.id]: "" });
+    toast.success("Cadastro do cliente atualizado."); void carregar();
+  };
+  const excluirCliente = async (c: any) => {
+    const ordensCliente = ordensDoCliente(c.id);
+    if (!podeExcluirCliente(ordensCliente.length))
+      return toast.error(
+        `${c.nome} tem ${ordensCliente.length} ordem(ns)/orçamento(s). ` +
+        "Exclua primeiro os orçamentos de teste ou mantenha o cadastro para preservar o histórico.");
+    const equipamentosCliente = equipDoCliente(c.id);
+    const totalComponentes = componentes.filter(comp =>
+      equipamentosCliente.some(e => e.id === comp.equipamento_id)).length;
+    if (!window.confirm(
+      `Excluir de vez o cliente ${c.nome}?\n\n` +
+      (equipamentosCliente.length
+        ? `Isso apaga também ${equipamentosCliente.length} equipamento(s) e ${totalComponentes} componente(s). `
+        : "") + "Não dá para desfazer.")) return;
+    const { data: excluidos, error } = await db.from("clientes").delete().eq("id", c.id).select("id");
+    if (error) return toast.error(error.message);
+    if (!excluidos?.length) return toast.error("O banco não permitiu excluir este cliente.");
+    toast.success("Cliente excluído."); void carregar();
   };
   const salvarEquip = async (clienteId: string) => {
     const f = eqForm[clienteId] ?? {};
@@ -70,6 +115,7 @@ function Clientes() {
       .select("id").single();
     if (error) return toast.error(error.message);
     setEqForm({ ...eqForm, [clienteId]: {} });
+    setPaineis({ ...paineis, [clienteId]: "equipamentos" });
     if (data?.id) setAbertos({ ...abertos, [data.id]: true });
     toast.success("Equipamento cadastrado. Agora adicione os componentes dele abaixo."); void carregar();
   };
@@ -110,8 +156,13 @@ function Clientes() {
   };
   const filtrados = clientes.filter(c => (c.nome + c.whatsapp).toLowerCase().includes(busca.toLowerCase()));
   return (
-    <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold text-gold-gradient">Clientes</h1>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-display text-3xl font-bold text-gold-gradient">Clientes</h1>
+        <Button className="ml-auto" variant={mostrarNovoCliente ? "secondary" : "default"}
+          onClick={() => setMostrarNovoCliente(!mostrarNovoCliente)}>
+          {mostrarNovoCliente ? "Fechar cadastro" : "Novo cliente"}</Button>
+      </div>
       {compErro && (
         <Card className="border-destructive/40"><CardContent className="pt-4 text-sm">
           Os componentes ainda não estão ativos no banco. Rode o SQL novo
@@ -119,6 +170,7 @@ function Clientes() {
           no SQL Editor do Supabase e recarregue esta página. ({compErro})
         </CardContent></Card>
       )}
+      {mostrarNovoCliente && (
       <Card className="border-primary/20"><CardHeader><CardTitle>Novo cliente</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div><Label>Nome</Label><Input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} /></div>
@@ -127,6 +179,7 @@ function Clientes() {
           <div><Label>Observações</Label><Textarea value={form.observacoes} onChange={e => setForm({ ...form, observacoes: e.target.value })} /></div>
           <Button className="sm:col-span-2" onClick={salvar}>Cadastrar cliente</Button>
         </CardContent></Card>
+      )}
       <Input placeholder="Buscar por nome ou telefone…" value={busca} onChange={e => setBusca(e.target.value)} />
       <div className="space-y-3">
         {filtrados.map(c => (
@@ -138,7 +191,44 @@ function Clientes() {
               {c.endereco && <span className="text-sm text-muted-foreground">{c.endereco}</span>}
             </div>
             {c.observacoes && <p className="text-sm text-muted-foreground">{c.observacoes}</p>}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <Button size="sm" variant={paineis[c.id] === "equipamentos" ? "default" : "outline"}
+                onClick={() => alternarPainel(c, "equipamentos")}>
+                Equipamentos ({equipDoCliente(c.id).length})</Button>
+              <Button size="sm" variant={paineis[c.id] === "ordens" ? "default" : "outline"}
+                onClick={() => alternarPainel(c, "ordens")}>
+                Ordens ({ordensDoCliente(c.id).length})</Button>
+              <Button size="sm" variant={paineis[c.id] === "editar" ? "default" : "outline"}
+                onClick={() => alternarPainel(c, "editar")}>Editar cliente</Button>
+              <Button size="sm" variant="destructive" onClick={() => excluirCliente(c)}>
+                Excluir cliente</Button>
+            </div>
 
+            {paineis[c.id] === "editar" && (
+              <div className="rounded-lg border border-primary/30 p-3">
+                <p className="mb-3 text-sm font-semibold">Editar cadastro do cliente</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div><Label>Nome</Label><Input value={clienteForm[c.id]?.nome ?? ""}
+                    onChange={e => setClienteForm({ ...clienteForm,
+                      [c.id]: { ...clienteForm[c.id], nome: e.target.value } })} /></div>
+                  <div><Label>WhatsApp</Label><Input value={clienteForm[c.id]?.whatsapp ?? ""}
+                    onChange={e => setClienteForm({ ...clienteForm,
+                      [c.id]: { ...clienteForm[c.id], whatsapp: e.target.value } })} /></div>
+                  <div><Label>Endereço (opcional)</Label><Input value={clienteForm[c.id]?.endereco ?? ""}
+                    onChange={e => setClienteForm({ ...clienteForm,
+                      [c.id]: { ...clienteForm[c.id], endereco: e.target.value } })} /></div>
+                  <div><Label>Observações</Label><Textarea value={clienteForm[c.id]?.observacoes ?? ""}
+                    onChange={e => setClienteForm({ ...clienteForm,
+                      [c.id]: { ...clienteForm[c.id], observacoes: e.target.value } })} /></div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button onClick={() => salvarCliente(c)}>Salvar cliente</Button>
+                  <Button variant="outline" onClick={() => alternarPainel(c, "editar")}>Cancelar</Button>
+                </div>
+              </div>
+            )}
+
+            {paineis[c.id] === "equipamentos" && (
             <div className="space-y-2">
               <p className="text-sm font-semibold">Equipamentos e componentes
                 <span className="ml-2 font-normal text-muted-foreground">
@@ -255,9 +345,8 @@ function Clientes() {
               })}
               {!equip.some(e => e.cliente_id === c.id) &&
                 <p className="text-sm text-muted-foreground">Nenhum equipamento cadastrado para este cliente.</p>}
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-4">
+              <p className="pt-2 text-sm font-semibold">Adicionar equipamento</p>
+              <div className="grid gap-2 sm:grid-cols-4">
               <select className={sel} value={eqForm[c.id]?.tipo ?? "notebook"}
                 onChange={e => setEqForm({ ...eqForm, [c.id]: { ...eqForm[c.id], tipo: e.target.value } })}>
                 <option value="notebook">Notebook</option><option value="computador">Computador</option></select>
@@ -266,13 +355,23 @@ function Clientes() {
               <Input placeholder="Nº de série (opcional)" value={eqForm[c.id]?.numero_serie ?? ""}
                 onChange={e => setEqForm({ ...eqForm, [c.id]: { ...eqForm[c.id], numero_serie: e.target.value } })} />
               <Button variant="outline" onClick={() => salvarEquip(c.id)}>Adicionar equipamento</Button>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {ordens.filter(o => o.cliente_id === c.id).map(o => (
-                <Link key={o.id} to="/app/ordens/$id" params={{ id: o.id }}>
-                  <Badge variant="secondary">Ordem nº {o.numero} · {statusLabel(o.status)}</Badge></Link>
-              ))}
-            </div>
+            )}
+
+            {paineis[c.id] === "ordens" && (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold">Ordens e orçamentos</p>
+                <div className="flex flex-wrap gap-2">
+                  {ordensDoCliente(c.id).map(o => (
+                    <Link key={o.id} to="/app/ordens/$id" params={{ id: o.id }}>
+                      <Badge variant="secondary">Ordem nº {o.numero} · {statusLabel(o.status)}</Badge></Link>
+                  ))}
+                  {!ordensDoCliente(c.id).length &&
+                    <p className="text-sm text-muted-foreground">Nenhuma ordem para este cliente.</p>}
+                </div>
+              </div>
+            )}
           </CardContent></Card>
         ))}
         {!filtrados.length && <p className="text-sm text-muted-foreground">Nenhum cliente encontrado.</p>}

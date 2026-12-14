@@ -50,3 +50,18 @@ As mensagens de WhatsApp apenas abrem a conversa com texto pronto — nada é en
     `BRGTECH_ASSISTENTE_TOKEN` nos secrets do Supabase, publicar para a Edge
     Function "assistente" ser implantada e entregar o mesmo token ao Muse
     pela página segura do cofre (nunca no chat).
+
+## Interface por botões, edição e exclusão de testes (atualização)
+
+14. Rode o SQL `supabase/migrations/20261214160000_brgtech_exclusoes.sql`
+    (idempotente). Ele libera excluir de vez somente orçamento ainda não
+    aprovado ou já cancelado — útil para testes. Ordem em andamento precisa
+    ser cancelada antes; ordem entregue continua no histórico e não apaga.
+15. Ao abrir um orçamento, a tela começa no **Resumo** e os botões mostram uma
+    parte por vez: **Checklist**, **Editar orçamento**, **Serviços e peças**,
+    **Componentes**, **Fotos** e **Ações**. Em Serviços e peças dá para editar
+    ou excluir cada item; em Ações ficam cancelar e excluir o orçamento.
+16. Em **Clientes**, cada cadastro abre um painel por vez pelos botões
+    **Equipamentos**, **Ordens** e **Editar cliente**. Também dá para excluir
+    cliente cadastrado errado, desde que ele não tenha ordens/orçamentos;
+    se tiver, exclua primeiro os orçamentos de teste ou mantenha o histórico.

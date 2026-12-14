@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useDraftState, lerRascunho, gravarRascunho, limparRascunho } from "@/lib/draft";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
 import { STATUS_ORDEM, BACKUP_OPCOES, SERVICOS_PADRAO, CHECKLIST_PADRAO, statusLabel, totalOrdem,
-  progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp, podeCompartilharArquivo,
+  progressoChecklist, podeAvancar, podeExcluirOrdem, mensagensWhatsApp, linkWhatsApp, podeCompartilharArquivo,
   tipoComponenteLabel, resumoComponente, labelCondicao, condicaoComponente } from "@/lib/brgtech";
 import { criarPdfOrcamento } from "@/lib/orcamento-pdf";
 export const Route = createFileRoute("/app/ordens/$id")({
@@ -29,14 +29,17 @@ export const Route = createFileRoute("/app/ordens/$id")({
   component: Detalhe,
 });
 const db = supabase as never as { from: (t: string) => any; storage: any };
+type SecaoOrdem = "resumo" | "checklist" | "editar" | "servicos" | "componentes" | "fotos" | "acoes";
 function Detalhe() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
+  const [secao, setSecao] = useDraftState<SecaoOrdem>(`ordem:${id}:secao`, "resumo");
   const [o, setO] = useState<any>(null);
   const [itens, setItens] = useState<any[]>([]);
   const [check, setCheck] = useState<any[]>([]);
   const [fotos, setFotos] = useState<any[]>([]);
   const [componentes, setComponentes] = useState<any[]>([]);
-  const [novoItem, setNovoItem] = useDraftState<any>(`ordem:${id}:item`, { tipo: "servico", descricao: SERVICOS_PADRAO[0], quantidade: 1, custo: "", valor_venda: "" });
+  const [novoItem, setNovoItem] = useDraftState<any>(`ordem:${id}:item`, { id: "", tipo: "servico", descricao: SERVICOS_PADRAO[0], quantidade: 1, custo: "", valor_venda: "" });
   const [novoCheck, setNovoCheck] = useDraftState(`ordem:${id}:check`, "");
   const carregar = async () => {
     const [{ data: ordem }, { data: it }, { data: ck }, { data: ft }] = await Promise.all([
@@ -83,16 +86,62 @@ function Detalhe() {
     if (erro) return toast.error(erro);
     await salvar({ status });
   };
-  const addItem = async () => {
-    if (!novoItem.descricao.trim()) return toast.error("Descreva o item.");
-    const { error } = await db.from("ordem_itens").insert({ ordem_id: id, tipo: novoItem.tipo,
-      descricao: novoItem.descricao, quantidade: Number(novoItem.quantidade) || 1,
-      custo: Number(novoItem.custo) || 0, valor_venda: Number(novoItem.valor_venda) || 0 });
+  const itemVazio = () => ({ id: "", tipo: "servico", descricao: SERVICOS_PADRAO[0],
+    quantidade: 1, custo: "", valor_venda: "" });
+  const sincronizarTotal = async (ordemBase: any = o) => {
+    const { data: itensAtualizados, error } = await db.from("ordem_itens")
+      .select("quantidade,custo,valor_venda").eq("ordem_id", id);
     if (error) return toast.error(error.message);
-    if (/format/i.test(novoItem.descricao) && !o.tem_formatacao) await salvar({ tem_formatacao: true });
-    void carregar();
+    const novoTotal = totalOrdem((itensAtualizados ?? []).map((i: any) => ({
+      quantidade: Number(i.quantidade), custo: Number(i.custo), valor_venda: Number(i.valor_venda),
+    })), Number(ordemBase.mao_obra), Number(ordemBase.desconto));
+    const { error: erroTotal } = await db.from("ordens").update({ total: novoTotal }).eq("id", id);
+    if (erroTotal) return toast.error(erroTotal.message);
+    gravarRascunho(`ordem:${id}:campos`, {
+      problema: ordemBase.problema, diagnostico: ordemBase.diagnostico,
+      mao_obra: ordemBase.mao_obra, desconto: ordemBase.desconto,
+      prazo_dias: ordemBase.prazo_dias, urgente: ordemBase.urgente,
+      precisa_backup: ordemBase.precisa_backup, backup_status: ordemBase.backup_status,
+      tem_formatacao: ordemBase.tem_formatacao,
+      validade_orcamento: ordemBase.validade_orcamento,
+      observacoes: ordemBase.observacoes,
+      senha_equipamento: ordemBase.senha_equipamento, acessorios: ordemBase.acessorios,
+    });
+    setO({ ...ordemBase, total: novoTotal });
   };
-  const delItem = async (itemId: string) => { await db.from("ordem_itens").delete().eq("id", itemId); void carregar(); };
+  const salvarItem = async () => {
+    if (!novoItem.descricao.trim()) return toast.error("Descreva o item.");
+    const payload = { ordem_id: id, tipo: novoItem.tipo,
+      descricao: novoItem.descricao.trim(), quantidade: Number(novoItem.quantidade) || 1,
+      custo: Number(novoItem.custo) || 0, valor_venda: Number(novoItem.valor_venda) || 0 };
+    const { error } = novoItem.id
+      ? await db.from("ordem_itens").update(payload).eq("id", novoItem.id)
+      : await db.from("ordem_itens").insert(payload);
+    if (error) return toast.error(error.message);
+    let ordemBase = o;
+    if (/format/i.test(novoItem.descricao) && !o.tem_formatacao) {
+      const { error: erroFormatacao } = await db.from("ordens")
+        .update({ tem_formatacao: true }).eq("id", id);
+      if (erroFormatacao) return toast.error(erroFormatacao.message);
+      ordemBase = { ...o, tem_formatacao: true };
+    }
+    await sincronizarTotal(ordemBase);
+    toast.success(novoItem.id ? "Item atualizado." : "Item adicionado.");
+    setNovoItem(itemVazio()); void carregar();
+  };
+  const editarItem = (item: any) => {
+    setNovoItem({ id: item.id, tipo: item.tipo, descricao: item.descricao,
+      quantidade: item.quantidade, custo: item.custo, valor_venda: item.valor_venda });
+    setSecao("servicos");
+  };
+  const delItem = async (item: any) => {
+    if (!window.confirm(`Excluir o item “${item.descricao}” deste orçamento?`)) return;
+    const { error } = await db.from("ordem_itens").delete().eq("id", item.id);
+    if (error) return toast.error(error.message);
+    if (novoItem.id === item.id) setNovoItem(itemVazio());
+    await sincronizarTotal();
+    toast.success("Item excluído."); void carregar();
+  };
   const toggleCheck = async (item: any) => {
     await db.from("checklist_itens").update({ feito: !item.feito }).eq("id", item.id);
     setCheck(check.map(c => c.id === item.id ? { ...c, feito: !c.feito } : c));
@@ -112,8 +161,59 @@ function Detalhe() {
     if (error) return toast.error(error.message);
     toast.success("Checklist gerado para este orçamento."); void carregar();
   };
-  const irPara = (alvo: string) =>
-    document.getElementById(alvo)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const excluirOrdem = async () => {
+    if (!podeExcluirOrdem(o.status))
+      return toast.error(o.status === "entregue"
+        ? "Ordem entregue é histórico e não pode ser excluída."
+        : "Cancele a ordem antes de excluir. Assim um serviço em andamento não some por engano.");
+    const [{ data: financeiros, error: erroFinanceiro }, { data: pedidos, error: erroPedidos }] =
+      await Promise.all([
+        db.from("financeiro").select("id").eq("ordem_id", id),
+        db.from("pedidos_pecas").select("id").eq("ordem_id", id),
+      ]);
+    if (erroFinanceiro || erroPedidos)
+      return toast.error((erroFinanceiro ?? erroPedidos).message);
+    const extras = [
+      financeiros?.length ? `${financeiros.length} lançamento(s) financeiro(s)` : "",
+      pedidos?.length ? `${pedidos.length} pedido(s) de peça` : "",
+      fotos.length ? `${fotos.length} foto(s)` : "",
+    ].filter(Boolean).join(", ");
+    if (!window.confirm(
+      `Excluir de vez o orçamento nº ${o.numero} de ${o.clientes?.nome ?? "cliente"}?\n\n` +
+      "Isso apaga também itens e checklist" + (extras ? `, além de ${extras}` : "") +
+      ". Não dá para desfazer.")) return;
+
+    // Apaga a ordem primeiro: se o SQL novo ainda não tiver sido rodado,
+    // nada mais é mexido. Depois limpa os vínculos pelos IDs já capturados;
+    // itens, checklist e registros de fotos somem em cascata.
+    const financeiroIds = (financeiros ?? []).map((f: any) => f.id);
+    const pedidoIds = (pedidos ?? []).map((p: any) => p.id);
+    const fotoPaths = fotos.map(f => f.path);
+    const { data: excluidas, error } = await db.from("ordens").delete().eq("id", id).select("id");
+    if (error) return toast.error(error.message);
+    if (!excluidas?.length)
+      return toast.error("O banco não permitiu excluir. Rode o SQL novo de exclusões e tente de novo.");
+    const limpezas = await Promise.all([
+      financeiroIds.length
+        ? db.from("financeiro").delete().in("id", financeiroIds)
+        : Promise.resolve({ error: null }),
+      pedidoIds.length
+        ? db.from("pedidos_pecas").delete().in("id", pedidoIds)
+        : Promise.resolve({ error: null }),
+      fotoPaths.length
+        ? db.storage.from("ordem-fotos").remove(fotoPaths)
+        : Promise.resolve({ error: null }),
+    ]);
+    const erroLimpeza = limpezas.find(r => r.error)?.error;
+    if (erroLimpeza)
+      toast.error(`A ordem foi excluída, mas sobrou uma limpeza pendente: ${erroLimpeza.message}`);
+    limparRascunho(`ordem:${id}:campos`);
+    limparRascunho(`ordem:${id}:item`);
+    limparRascunho(`ordem:${id}:check`);
+    limparRascunho(`ordem:${id}:secao`);
+    if (!erroLimpeza) toast.success(`Orçamento nº ${o.numero} excluído.`);
+    void navigate({ to: "/app/ordens" });
+  };
   const enviarFoto = async (tipo: string, file: File | undefined) => {
     if (!file) return;
     const path = `${id}/${tipo}-${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
@@ -170,26 +270,68 @@ function Detalhe() {
     ["Aguardando peça", msgs.aguardandoPeca], ["Pronto para retirada", msgs.pronto], ["Lembrete de pagamento", msgs.pagamento]];
   const sel = "w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
   const progresso = progressoChecklist(check);
+  const secoes: [SecaoOrdem, string][] = [
+    ["resumo", "Resumo"],
+    ["checklist", `Checklist ${check.filter(c => c.feito).length}/${check.length}`],
+    ["editar", "Editar orçamento"],
+    ["servicos", "Serviços e peças"],
+    ["componentes", "Componentes"],
+    ["fotos", "Fotos"],
+    ["acoes", "Ações"],
+  ];
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/app/ordens" className="text-sm text-muted-foreground hover:text-primary">← Ordens</Link>
         <h1 className="font-display text-3xl font-bold text-gold-gradient">Ordem nº {o.numero}</h1>
         <Badge variant="outline">{statusLabel(o.status)}</Badge>
         {o.urgente && <Badge variant="destructive">Urgente</Badge>}
         <span className="text-muted-foreground">{o.clientes?.nome}{o.equipamentos ? ` · ${o.equipamentos.marca_modelo}` : ""}</span>
-        <Button className="ml-auto" onClick={() => irPara("checklist")}>
-          ✓ Checklist · {check.filter(c => c.feito).length}/{check.length} ({progresso}%)</Button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {[["checklist", "Checklist"], ["dados", "Dados da ordem"], ["servicos", "Serviços e peças"],
-          ["componentes", "Componentes do equipamento"], ["fotos", "Fotos"], ["acoes", "Ações"]]
-          .map(([alvo, label]) => (
-            <Button key={alvo} size="sm" variant="outline" onClick={() => irPara(alvo)}>{label}</Button>
-          ))}
+        <span className="ml-auto text-lg font-bold">{fmtBRL(total)}</span>
       </div>
 
-      <Card id="checklist" className="scroll-mt-24 border-2 border-primary/50">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" aria-label="Seções do orçamento">
+        {secoes.map(([valor, label]) => (
+          <Button key={valor} size="sm" variant={secao === valor ? "default" : "outline"}
+            aria-pressed={secao === valor} onClick={() => setSecao(valor)}>{label}</Button>
+        ))}
+      </div>
+
+      {secao === "resumo" && (
+        <Card className="border-primary/20"><CardHeader><CardTitle>Resumo</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><p className="text-xs text-muted-foreground">Cliente</p>
+                <p className="font-semibold">{o.clientes?.nome ?? "—"}</p>
+                {o.clientes?.whatsapp && <p className="text-sm text-muted-foreground">{o.clientes.whatsapp}</p>}</div>
+              <div><p className="text-xs text-muted-foreground">Equipamento</p>
+                <p className="font-semibold">{o.equipamentos?.marca_modelo ?? "Não ligado"}</p>
+                {o.equipamentos?.tipo && <p className="text-sm capitalize text-muted-foreground">{o.equipamentos.tipo}</p>}</div>
+              <div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Problema relatado</p>
+                <p>{o.problema || "Não informado."}</p></div>
+              <div><p className="text-xs text-muted-foreground">Prazo e validade</p>
+                <p>{o.prazo_dias ? `${o.prazo_dias} dia(s)` : "Prazo não definido"}
+                  {o.validade_orcamento ? ` · válido até ${fmtDate(o.validade_orcamento)}` : ""}</p></div>
+              <div><p className="text-xs text-muted-foreground">Checklist</p>
+                <p>{check.filter(c => c.feito).length} de {check.length} itens · {progresso}%</p>
+                <Progress value={progresso} className="mt-1 h-1.5" /></div>
+            </div>
+            <div className="max-w-sm"><Label>Status</Label>
+              <select className={sel} value={o.status} onChange={e => mudarStatus(e.target.value)}>
+                {STATUS_ORDEM.map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Ao aprovar, o orçamento vira ordem de serviço.</p></div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setSecao("checklist")}>Abrir checklist</Button>
+              <Button variant="outline" onClick={() => setSecao("editar")}>Editar orçamento</Button>
+              <Button variant="outline" onClick={() => setSecao("servicos")}>Ver serviços e peças</Button>
+              <Button variant="outline" onClick={enviarOrcamentoWhatsApp}>Enviar no WhatsApp (PDF)</Button>
+            </div>
+          </CardContent></Card>
+      )}
+
+      {secao === "checklist" && (
+      <Card className="border-2 border-primary/50">
         <CardHeader className="pb-2"><CardTitle className="text-base">
           ✓ Checklist da manutenção — {progresso}%</CardTitle></CardHeader>
         <CardContent className="space-y-2 pt-0">
@@ -229,14 +371,15 @@ function Detalhe() {
               onKeyDown={e => e.key === "Enter" && addCheck()} />
             <Button variant="outline" onClick={addCheck}>Adicionar</Button>
           </div>
+          <Button onClick={() => salvar({ backup_status: o.backup_status,
+            prazo_dias: o.prazo_dias, urgente: o.urgente })}>
+            Salvar backup, prazo e urgência</Button>
         </CardContent></Card>
+      )}
 
-      <Card id="dados" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Dados da ordem</CardTitle></CardHeader>
+      {secao === "editar" && (
+      <Card className="border-primary/20"><CardHeader><CardTitle>Editar orçamento</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
-          <div><Label>Status</Label>
-            <select className={sel} value={o.status} onChange={e => mudarStatus(e.target.value)}>
-              {STATUS_ORDEM.map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select>
-            <p className="mt-1 text-xs text-muted-foreground">Ao aprovar, o orçamento vira ordem de serviço. Entregue nunca é apagada — só cancelar.</p></div>
           <div><Label>Validade do orçamento</Label>
             <Input type="date" value={o.validade_orcamento ?? ""} onChange={e => setO({ ...o, validade_orcamento: e.target.value || null })} /></div>
           <div><Label>Problema relatado</Label><Textarea value={o.problema} onChange={e => setO({ ...o, problema: e.target.value })} /></div>
@@ -253,10 +396,12 @@ function Detalhe() {
             prazo_dias: o.prazo_dias, validade_orcamento: o.validade_orcamento, urgente: o.urgente,
             backup_status: o.backup_status, senha_equipamento: o.senha_equipamento, acessorios: o.acessorios,
             mao_obra: o.mao_obra, desconto: o.desconto, tem_formatacao: o.tem_formatacao, observacoes: o.observacoes })}>
-            Salvar ordem · Total {fmtBRL(total)}</Button>
+            Salvar alterações · Total {fmtBRL(total)}</Button>
         </CardContent></Card>
+      )}
 
-      <Card id="servicos" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Serviços e peças</CardTitle></CardHeader>
+      {secao === "servicos" && (
+      <Card className="border-primary/20"><CardHeader><CardTitle>Serviços e peças</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {itens.map(i => (
             <div key={i.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm">
@@ -264,23 +409,35 @@ function Detalhe() {
               <span>{i.descricao} ×{i.quantidade}</span>
               <span className="text-muted-foreground">custo {fmtBRL(Number(i.custo))}</span>
               <span className="ml-auto font-semibold">{fmtBRL(Number(i.quantidade) * Number(i.valor_venda))}</span>
-              <Button size="sm" variant="ghost" onClick={() => delItem(i.id)}>Remover</Button>
+              <Button size="sm" variant="ghost" onClick={() => editarItem(i)}>Editar</Button>
+              <Button size="sm" variant="ghost" onClick={() => delItem(i)}>Excluir</Button>
             </div>
           ))}
-          <div className="grid gap-2 sm:grid-cols-6">
-            <select className={sel} value={novoItem.tipo} onChange={e => setNovoItem({ ...novoItem, tipo: e.target.value })}>
-              <option value="servico">Serviço</option><option value="peca">Peça</option></select>
-            <Input className="sm:col-span-2" list="servicos-padrao" value={novoItem.descricao}
-              onChange={e => setNovoItem({ ...novoItem, descricao: e.target.value })} placeholder="Descrição" />
-            <datalist id="servicos-padrao">{SERVICOS_PADRAO.map(s => <option key={s} value={s} />)}</datalist>
-            <Input type="number" step="0.01" placeholder="Custo" value={novoItem.custo} onChange={e => setNovoItem({ ...novoItem, custo: e.target.value })} />
-            <Input type="number" step="0.01" placeholder="Valor" value={novoItem.valor_venda} onChange={e => setNovoItem({ ...novoItem, valor_venda: e.target.value })} />
-            <Button variant="outline" onClick={addItem}>Adicionar</Button>
+          {!itens.length && <p className="text-sm text-muted-foreground">Nenhum serviço ou peça neste orçamento.</p>}
+          <div className="rounded-lg border border-primary/30 p-3">
+            <p className="mb-2 text-sm font-semibold">{novoItem.id ? "Editar item" : "Adicionar item"}</p>
+            <div className="grid gap-2 sm:grid-cols-6">
+              <select className={sel} value={novoItem.tipo} onChange={e => setNovoItem({ ...novoItem, tipo: e.target.value })}>
+                <option value="servico">Serviço</option><option value="peca">Peça</option></select>
+              <Input className="sm:col-span-2" list="servicos-padrao" value={novoItem.descricao}
+                onChange={e => setNovoItem({ ...novoItem, descricao: e.target.value })} placeholder="Descrição" />
+              <datalist id="servicos-padrao">{SERVICOS_PADRAO.map(s => <option key={s} value={s} />)}</datalist>
+              <Input type="number" min="0.01" step="0.01" placeholder="Qtd." aria-label="Quantidade"
+                value={novoItem.quantidade} onChange={e => setNovoItem({ ...novoItem, quantidade: e.target.value })} />
+              <Input type="number" step="0.01" placeholder="Custo" value={novoItem.custo} onChange={e => setNovoItem({ ...novoItem, custo: e.target.value })} />
+              <Input type="number" step="0.01" placeholder="Valor" value={novoItem.valor_venda} onChange={e => setNovoItem({ ...novoItem, valor_venda: e.target.value })} />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="outline" onClick={salvarItem}>{novoItem.id ? "Salvar item" : "Adicionar item"}</Button>
+              {novoItem.id && <Button variant="ghost" onClick={() => setNovoItem(itemVazio())}>Cancelar edição</Button>}
+            </div>
           </div>
           <p className="text-right text-lg font-bold">Total: {fmtBRL(total)}</p>
         </CardContent></Card>
+      )}
 
-      <Card id="componentes" className="scroll-mt-24 border-primary/20">
+      {secao === "componentes" && (
+      <Card className="border-primary/20">
         <CardHeader><CardTitle>Componentes do equipamento</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {!o.equipamento_id && <p className="text-sm text-muted-foreground">
@@ -305,8 +462,10 @@ function Detalhe() {
             Clientes → equipamento → Ver / adicionar componentes</Link>.
             Peça nova vira “usado” sozinha 30 dias após a instalação/cadastro.</p>}
         </CardContent></Card>
+      )}
 
-      <Card id="fotos" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Fotos de entrada e saída</CardTitle></CardHeader>
+      {secao === "fotos" && (
+      <Card className="border-primary/20"><CardHeader><CardTitle>Fotos de entrada e saída</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-3">
             <label className="text-sm">Foto de entrada
@@ -323,8 +482,10 @@ function Detalhe() {
             ))}
           </div>
         </CardContent></Card>
+      )}
 
-      <Card id="acoes" className="scroll-mt-24 border-primary/20"><CardHeader><CardTitle>Ações</CardTitle></CardHeader>
+      {secao === "acoes" && (
+      <Card className="border-primary/20"><CardHeader><CardTitle>Ações</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <Button onClick={enviarOrcamentoWhatsApp}>Enviar orçamento no WhatsApp (PDF)</Button>
@@ -343,7 +504,20 @@ function Detalhe() {
                 <a href={linkWhatsApp(o.clientes.whatsapp, texto)} target="_blank" rel="noreferrer">WhatsApp: {label}</a></Button>
             )) : <p className="text-sm text-muted-foreground">Cadastre o WhatsApp do cliente para liberar as mensagens prontas.</p>}
           </div>
+          <div className="rounded-lg border border-destructive/40 p-3">
+            <p className="font-semibold">Cancelar ou excluir</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Excluir de vez é para orçamento de teste ou cancelado. Ordem em andamento
+              precisa ser cancelada antes; ordem entregue fica no histórico e não pode ser apagada.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!["cancelado", "entregue"].includes(o.status) && (
+                <Button variant="outline" onClick={() => mudarStatus("cancelado")}>Cancelar ordem</Button>)}
+              <Button variant="destructive" disabled={!podeExcluirOrdem(o.status)} onClick={excluirOrdem}>
+                Excluir orçamento de vez</Button>
+            </div>
+          </div>
         </CardContent></Card>
+      )}
     </div>
   );
 }
