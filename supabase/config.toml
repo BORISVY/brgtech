@@ -1,1 +1,5 @@
 project_id = "phbhfgjyhlwdeojlyuso"
+# Assistente por áudio: autenticação própria por token (x-brgtech-token),
+# por isso verify_jwt fica desligado só nesta função.
+[functions.assistente]
+verify_jwt = false

@@ -41,3 +41,12 @@ As mensagens de WhatsApp apenas abrem a conversa com texto pronto — nada é en
     computador, baixa o PDF e abre a conversa com a mensagem pronta; anexe o
     arquivo baixado e envie. Envio 100% automático, sem tocar em nada, exigiria
     a API oficial do WhatsApp (conta Meta) ou um servidor com GOWA.
+
+## Assistente por áudio/texto (atualização)
+
+13. Para o Muse gravar cadastros/orçamentos a partir de áudio ou texto, siga
+    o passo a passo em `docs/assistente-audio.md`: rodar o SQL
+    `20261214150000_brgtech_assistente.sql`, criar o segredo
+    `BRGTECH_ASSISTENTE_TOKEN` nos secrets do Supabase, publicar para a Edge
+    Function "assistente" ser implantada e entregar o mesmo token ao Muse
+    pela página segura do cofre (nunca no chat).
