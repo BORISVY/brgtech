@@ -2,8 +2,8 @@
 // gerado 100% no navegador (jsPDF + autotable), sem depender de internet.
 // A ilustração do computador/notebook é desenhada vetorialmente no próprio PDF.
 import { WHATSAPP_JOAO, tipoComponenteLabel, resumoComponente, condicaoComponente,
-  type Componente } from "./brgtech";
-import { fmtBRL, fmtDate } from "./format";
+  type Componente } from "./brgtech.ts";
+import { fmtBRL, fmtDate } from "./format.ts";
 
 export interface ItemPdf { tipo: string; descricao: string; quantidade: number; valor_venda: number }
 export interface DadosOrcamentoPdf {
