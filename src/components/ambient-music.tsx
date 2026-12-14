@@ -25,7 +25,8 @@ export function AmbientMusic() {
   const volumeRef = useRef(volume);
 
   useEffect(() => {
-    const salvo = Number(localStorage.getItem("brgtech-volume-musica"));
+    const bruto = localStorage.getItem("brgtech-volume-musica");
+    const salvo = bruto === null ? Number.NaN : Number(bruto);
     if (Number.isFinite(salvo) && salvo >= 0 && salvo <= 100) {
       setVolume(salvo);
       volumeRef.current = salvo;
