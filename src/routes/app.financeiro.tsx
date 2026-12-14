@@ -8,7 +8,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
-export const Route = createFileRoute("/app/financeiro")({ component: Financeiro });
+export const Route = createFileRoute("/app/financeiro")({
+  head: () => ({ meta: [
+    { title: "Financeiro — BRG Tech" },
+    { name: "description", content: "Controle de receitas, despesas e pagamentos da BRG Tech." },
+    { property: "og:title", content: "Financeiro — BRG Tech" },
+    { property: "og:description", content: "Controle de receitas, despesas e pagamentos da BRG Tech." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Financeiro,
+});
 const db = supabase as never as { from: (t: string) => any };
 function Financeiro() {
   const [lanc, setLanc] = useState<any[]>([]);

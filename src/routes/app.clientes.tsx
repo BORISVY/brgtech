@@ -9,7 +9,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { statusLabel, linkWhatsApp } from "@/lib/brgtech";
-export const Route = createFileRoute("/app/clientes")({ component: Clientes });
+export const Route = createFileRoute("/app/clientes")({
+  head: () => ({ meta: [
+    { title: "Clientes — BRG Tech" },
+    { name: "description", content: "Cadastro e histórico dos clientes e equipamentos da BRG Tech." },
+    { property: "og:title", content: "Clientes — BRG Tech" },
+    { property: "og:description", content: "Cadastro e histórico dos clientes e equipamentos da BRG Tech." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Clientes,
+});
 const db = supabase as never as { from: (t: string) => any };
 function Clientes() {
   const [clientes, setClientes] = useState<any[]>([]);

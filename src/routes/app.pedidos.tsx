@@ -8,7 +8,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
-export const Route = createFileRoute("/app/pedidos")({ component: Pedidos });
+export const Route = createFileRoute("/app/pedidos")({
+  head: () => ({ meta: [
+    { title: "Pedidos de peças — BRG Tech" },
+    { name: "description", content: "Acompanhe os pedidos e recebimentos de peças da BRG Tech." },
+    { property: "og:title", content: "Pedidos de peças — BRG Tech" },
+    { property: "og:description", content: "Acompanhe os pedidos e recebimentos de peças da BRG Tech." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Pedidos,
+});
 const db = supabase as never as { from: (t: string) => any };
 const ROTULO: Record<string,string> = { a_pedir: "A pedir", pedido: "Pedido", chegou: "Chegou" };
 function Pedidos() {

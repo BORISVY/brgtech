@@ -11,7 +11,17 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
 import { statusLabel, STATUS_ORDEM } from "@/lib/brgtech";
-export const Route = createFileRoute("/app/ordens")({ component: Ordens });
+export const Route = createFileRoute("/app/ordens")({
+  head: () => ({ meta: [
+    { title: "Ordens e orçamentos — BRG Tech" },
+    { name: "description", content: "Gerencie ordens de serviço, manutenções e orçamentos da BRG Tech." },
+    { property: "og:title", content: "Ordens e orçamentos — BRG Tech" },
+    { property: "og:description", content: "Gerencie ordens de serviço, manutenções e orçamentos da BRG Tech." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Ordens,
+});
 const db = supabase as never as { from: (t: string) => any };
 function Ordens() {
   const location = useLocation();

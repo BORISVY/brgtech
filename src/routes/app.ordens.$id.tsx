@@ -14,7 +14,17 @@ import { toast } from "sonner";
 import { fmtBRL, fmtDate } from "@/lib/format";
 import { STATUS_ORDEM, BACKUP_OPCOES, SERVICOS_PADRAO, statusLabel, totalOrdem,
   progressoChecklist, podeAvancar, mensagensWhatsApp, linkWhatsApp } from "@/lib/brgtech";
-export const Route = createFileRoute("/app/ordens/$id")({ component: Detalhe });
+export const Route = createFileRoute("/app/ordens/$id")({
+  head: () => ({ meta: [
+    { title: "Detalhe da ordem — BRG Tech" },
+    { name: "description", content: "Checklist, itens, fotos e andamento da ordem de serviço na BRG Tech." },
+    { property: "og:title", content: "Detalhe da ordem — BRG Tech" },
+    { property: "og:description", content: "Checklist, itens, fotos e andamento da ordem de serviço na BRG Tech." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Detalhe,
+});
 const db = supabase as never as { from: (t: string) => any; storage: any };
 function Detalhe() {
   const { id } = Route.useParams();

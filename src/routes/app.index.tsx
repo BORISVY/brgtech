@@ -5,7 +5,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fmtBRL, fmtDate } from "@/lib/format";
 import { statusLabel } from "@/lib/brgtech";
-export const Route = createFileRoute("/app/")({ component: Dashboard });
+export const Route = createFileRoute("/app/")({
+  head: () => ({ meta: [
+    { title: "Dashboard — BRG Tech" },
+    { name: "description", content: "Resumo das ordens, manutenções e finanças da BRG Tech." },
+    { property: "og:title", content: "Dashboard — BRG Tech" },
+    { property: "og:description", content: "Resumo das ordens, manutenções e finanças da BRG Tech." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Dashboard,
+});
 const db = supabase as never as { from: (t: string) => any };
 function Dashboard() {
   const [ordens, setOrdens] = useState<any[]>([]);
